@@ -193,7 +193,7 @@
     </div>
 
     <!-- 2. Performance Summary (flat hairline row, no extra box fill) -->
-    <div class="mb-5 pb-4 border-b border-border grid grid-cols-3 sm:grid-cols-6 gap-x-4 gap-y-3">
+    <div class="mb-5 pb-4 border-b border-border grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-3">
         <div class="flex flex-col gap-0.5">
             <span class="text-[11px] font-medium text-muted-foreground">Net Income</span>
             <div class="flex flex-wrap items-baseline gap-1">
@@ -206,12 +206,6 @@
                     </span>
                 @endif
             </div>
-        </div>
-        <div class="flex flex-col gap-0.5">
-            <span class="text-[11px] font-medium text-muted-foreground">Affiliate Fee</span>
-            <span class="text-base font-semibold text-foreground tabular-nums tracking-tight">
-                Rp{{ $periodCommissions >= 1000 ? round($periodCommissions / 1000, 1) . 'k' : number_format($periodCommissions, 0, ',', '.') }}
-            </span>
         </div>
         <div class="flex flex-col gap-0.5">
             <span class="text-[11px] font-medium text-muted-foreground">Margin ROI</span>
@@ -738,11 +732,6 @@
                                 <div class="font-semibold text-foreground tabular-nums">
                                     Rp{{ number_format($rental->grand_total, 0, ',', '.') }}
                                 </div>
-                                @if($rental->commissions && $rental->commissions->sum('amount') > 0)
-                                    <div class="text-[10px] text-amber-500 tabular-nums">
-                                        Komisi: -Rp{{ number_format($rental->commissions->sum('amount'), 0, ',', '.') }}
-                                    </div>
-                                @endif
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <a href="{{ route('admin.transactions', ['search' => $rental->booking_code ?: $rental->nama]) }}"

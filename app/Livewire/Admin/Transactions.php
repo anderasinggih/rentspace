@@ -1122,7 +1122,7 @@ class Transactions extends Component
 
             foreach ($transactions as $trx) {
                 $units = $trx->units->pluck('seri')->implode(', ') ?: ($trx->unit->seri ?? '-');
-                $commission = $trx->commissions->sum('amount');
+                $commission = 0;
                 $netProfit = $trx->grand_total - $commission;
                 
                 // Duration calculation

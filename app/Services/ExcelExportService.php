@@ -73,7 +73,6 @@ class ExcelExportService
             ['Gross Revenue (Rp)', round($grossTotal), true],
             ['Total Diskon (Rp)', round($discountTotal), true],
             ['Total Denda (Rp)', round($dendaTotal), true],
-            ['Komisi Affiliate (Rp)', round($commissionTotal), true],
             ['Net Income (Rp)', round($netIncome), true],
             ['Avg. Order Value / AOV (Rp)', round($aov), true],
         ];
@@ -127,7 +126,7 @@ class ExcelExportService
                 $mEnd = $mStart->copy()->endOfMonth()->endOfDay();
                 $mRentals = $rentals->filter(fn ($r) => $r->paid_at && $r->paid_at->between($mStart, $mEnd));
                 $mGross = (float) $mRentals->sum('grand_total');
-                $mComm = (float) $mRentals->sum(fn ($r) => $r->commissions->sum('amount'));
+                $mComm = 0.0;
 
                 $sum->fromArray([
                     $mStart->locale('id')->translatedFormat('F Y'),
@@ -167,7 +166,7 @@ class ExcelExportService
         $sheet->setTitle('Breakdown Transaksi');
 
         $gross = (float) $rentals->sum('grand_total');
-        $comm = (float) $rentals->sum(fn ($r) => $r->commissions->sum('amount'));
+        $comm = 0.0;
 
         $sheet->setCellValue('A1', 'BREAKDOWN TRANSAKSI NET INCOME');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
@@ -211,7 +210,7 @@ class ExcelExportService
         $row = $headerRow + 1;
         foreach ($rentals as $r) {
             $unitNames = $r->units->map(fn ($u) => trim($u->seri . ' ' . ($u->memori ? $u->memori . 'GB' : '')))->implode(', ');
-            $comm = (float) $r->commissions->sum('amount');
+            $comm = 0.0;
             $durasi = ($r->waktu_mulai && $r->waktu_selesai)
                 ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
                 : 0;

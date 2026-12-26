@@ -30,9 +30,10 @@ class CancelExpiredBookings extends Command
     {
         Log::info("Running CancelExpiredBookings Command...");
 
-        // Ambil semua pesanan pending yang metodenya BUKAN cash
+        // Ambil semua pesanan pending yang metodenya BUKAN cash dan BUKAN manual_qris
+        // (selaras dengan proteksi di Payment.php dan Success.php)
         $pendingBookings = Rental::where('status', 'pending')
-            ->where('metode_pembayaran', '!=', 'cash')
+            ->whereNotIn('metode_pembayaran', ['cash', 'manual_qris'])
             ->get();
 
         $cancelledCount = 0;
@@ -41,15 +42,10 @@ class CancelExpiredBookings extends Command
         foreach ($pendingBookings as $rental) {
             $expiryTime = null;
 
-            // 1. Cek apakah sudah ada expiry_time dari Midtrans
-            if ($rental->payment_details && isset($rental->payment_details['expiry_time'])) {
-                $expiryTime = Carbon::parse($rental->payment_details['expiry_time'], 'Asia/Jakarta');
-            } else {
-                // 2. Jika belum pilih bank, kasih toleransi 15 menit dari sejak dibuat
-                $expiryTime = $rental->created_at->addMinutes(15);
-            }
+            // 1. Jika belum memilih metode pembayaran (status masih 'online'), beri batas waktu 15 menit
+            $expiryTime = $rental->created_at->addMinutes(15);
 
-            // 3. Jika sekarang sudah melewati batas waktu, eksekusi pembatalan
+            // 2. Jika sekarang sudah melewati batas waktu, eksekusi pembatalan
             if ($now->greaterThan($expiryTime)) {
                 $rental->update([
                     'status' => 'cancelled',
@@ -57,15 +53,6 @@ class CancelExpiredBookings extends Command
                         'cancel_reason' => 'Automatically cancelled due to payment timeout'
                     ])
                 ]);
-
-                // Opsional: Batalkan juga di Midtrans jika ada order_id
-                if (isset($rental->payment_details['order_id'])) {
-                    try {
-                        \Midtrans\Transaction::cancel($rental->payment_details['order_id']);
-                    } catch (\Exception $e) {
-                        // Abaikan jika gagal
-                    }
-                }
 
                 $cancelledCount++;
                 Log::info("Booking #{$rental->booking_code} cancelled due to timeout.");

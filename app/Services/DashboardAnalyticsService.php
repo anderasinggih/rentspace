@@ -487,7 +487,7 @@ class DashboardAnalyticsService
     public function buildRecapCsv(string $title, Carbon $start, Carbon $end, bool $includeMonthlyBreakdown = false): string
     {
         $rentals = $this->realizedQuery($start, $end)
-            ->with(['units' => fn ($q) => $q->withTrashed(), 'commissions', 'affiliator'])
+            ->with(['units' => fn ($q) => $q->withTrashed()])
             ->orderBy('paid_at')
             ->get();
 
@@ -541,7 +541,7 @@ class DashboardAnalyticsService
                 $mEnd = $mStart->copy()->endOfMonth()->endOfDay();
                 $mRentals = $rentals->filter(fn ($r) => $r->paid_at && $r->paid_at->between($mStart, $mEnd));
                 $mGross = (float) $mRentals->sum('grand_total');
-                $mComm = (float) $mRentals->sum(fn ($r) => $r->commissions->sum('amount'));
+                $mComm = 0.0;
                 fputcsv($fh, [
                     $mStart->locale('id')->translatedFormat('F Y'),
                     $mRentals->count(),
@@ -583,8 +583,7 @@ class DashboardAnalyticsService
         }
         fputcsv($fh, ['Jumlah Transaksi', $rentals->count()], ';');
         fputcsv($fh, ['Total Gross (Rp)', round((float) $rentals->sum('grand_total'))], ';');
-        fputcsv($fh, ['Total Komisi (Rp)', round((float) $rentals->sum(fn ($r) => $r->commissions->sum('amount')))], ';');
-        fputcsv($fh, ['Total Net (Rp)', round((float) $rentals->sum('grand_total') - (float) $rentals->sum(fn ($r) => $r->commissions->sum('amount')))], ';');
+        fputcsv($fh, ['Total Net (Rp)', round((float) $rentals->sum('grand_total'))], ';');
         fputcsv($fh, [], ';');
 
         $this->writeBreakdownRows($fh, $rentals);
@@ -623,7 +622,7 @@ class DashboardAnalyticsService
 
         foreach ($rentals as $r) {
             $unitNames = $r->units->map(fn ($u) => trim($u->seri . ' ' . ($u->memori ? $u->memori . 'GB' : '')))->implode(', ');
-            $comm = (float) $r->commissions->sum('amount');
+            $comm = 0.0;
             $durasi = ($r->waktu_mulai && $r->waktu_selesai)
                 ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
                 : 0;

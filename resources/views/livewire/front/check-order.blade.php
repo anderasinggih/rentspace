@@ -563,17 +563,10 @@
 
                     {{-- Action Button --}}
                     <div class="pt-2">
-                        <a href="{{ route('customer.logout') }}" wire:navigate
-                            wire:confirm="Apakah Anda yakin ingin mengeluarkan sesi ini?"
-                            class="w-full flex justify-center items-center gap-2 rounded-2xl bg-red-500/10 text-red-500 border border-red-500/20 text-sm font-bold px-4 py-3.5 hover:bg-red-500 hover:text-white transition-all shadow-sm">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                                <polyline points="16 17 21 12 16 7" />
-                                <line x1="21" x2="9" y1="12" y2="12" />
-                            </svg>
-                            Keluar dari Sesi Ini
-                        </a>
+                        <button type="button" wire:click="clearSearch"
+                            class="w-full flex justify-center items-center gap-2 rounded-2xl bg-card text-foreground border border-border text-[13px] font-bold px-4 py-3.5 hover:bg-muted transition-all shadow-sm">
+                            Cari Nomor WhatsApp Lain
+                        </button>
                     </div>
                 </div>
             @endif

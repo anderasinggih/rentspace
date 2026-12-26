@@ -162,28 +162,27 @@
         </div>
     </div>
 @elseif(!$isCustomerLoggedIn)
-    {{-- Login CTA for guests --}}
+    {{-- Direct Check Order CTA (no login required) --}}
     <div x-data="{ visible: false }" x-intersect.once="visible = true"
-        :class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-16'"
-        class="relative mb-8 rounded-xl border border-border bg-card text-card-foreground px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all duration-300 shadow-sm">
+        :class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'"
+        class="relative mb-8 rounded-2xl border border-border bg-card text-card-foreground px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all duration-300 shadow-md">
         
         <div class="flex items-center gap-3.5 flex-1 min-w-0">
-            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 border border-primary/20 text-primary shrink-0">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
+                    stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
                 </svg>
             </div>
             <div>
-                <p class="font-bold text-foreground text-sm">Sudah pernah booking sebelumnya?</p>
-                <p class="text-xs text-muted-foreground mt-0.5">Masuk untuk melihat riwayat pesanan, status sewa aktif, dan invoice Anda.</p>
+                <p class="font-bold text-foreground text-[16px] leading-tight">Sudah punya pesanan?</p>
+                <p class="text-[13px] text-muted-foreground mt-0.5">Cek status sewa & invoice cukup pakai nomor WhatsApp.</p>
             </div>
         </div>
-        <a href="{{ route('customer.login') }}" wire:navigate
+        <a href="{{ route('public.check-order') }}" wire:navigate
             data-haptic="medium"
-            class="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold px-6 py-2 hover:bg-primary/90 transition-all shadow-xs w-full sm:w-auto shrink-0">
-            Masuk
+            class="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[13px] font-bold px-6 py-2.5 hover:bg-primary/90 transition-all shadow-sm w-full sm:w-auto shrink-0">
+            Cek Pesanan
         </a>
     </div>
 @endif

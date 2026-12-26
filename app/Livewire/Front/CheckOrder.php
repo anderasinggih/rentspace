@@ -79,6 +79,7 @@ class CheckOrder extends Component
 
     public function clearSearch()
     {
+        session()->forget('customer_session');
         $this->no_wa = '';
         $this->nik = '';
         $this->orders = null;

@@ -702,23 +702,14 @@
                             <label class="block text-sm font-medium mb-2">Metode Pembayaran Aktif <span
                                     class="text-xs text-muted-foreground">(Ditampilkan kepada penyewa saat
                                     checkout)</span></label>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <label
-                                    class="flex items-center gap-3 p-3 rounded-lg border border-input bg-background cursor-pointer hover:bg-muted/40 transition-colors">
-                                    <input type="checkbox" wire:model="payment_methods.qris"
-                                        class="h-4 w-4 rounded border-border text-primary focus:ring-primary">
-                                    <div>
-                                        <p class="text-sm font-medium">QRIS (Midtrans)</p>
-                                        <p class="text-xs text-muted-foreground uppercase font-bold tracking-tighter">Otomatis</p>
-                                    </div>
-                                </label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <label
                                     class="flex items-center gap-3 p-3 rounded-lg border border-primary/20 bg-primary/5 cursor-pointer hover:bg-primary/10 transition-colors">
                                     <input type="checkbox" wire:model="payment_methods.manual_qris"
                                         class="h-4 w-4 rounded border-border text-primary focus:ring-primary">
                                     <div>
-                                        <p class="text-sm font-medium text-primary font-bold">QRIS Statis</p>
-                                        <p class="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter italic">Manual Upload</p>
+                                        <p class="text-sm font-medium text-primary font-bold">QRIS Dinamis</p>
+                                        <p class="text-[11px] text-muted-foreground">Nominal otomatis terisi, tanpa biaya admin</p>
                                     </div>
                                 </label>
                                 <label
@@ -730,17 +721,6 @@
                                         <p class="text-xs text-muted-foreground">Bayar di tempat</p>
                                     </div>
                                 </label>
-                                @foreach(['bca' => 'BCA', 'mandiri' => 'Mandiri', 'bni' => 'BNI', 'bri' => 'BRI', 'permata' => 'Permata', 'bsi' => 'BSI', 'cimb' => 'CIMB'] as $id => $label)
-                                    <label
-                                        class="flex items-center gap-3 p-3 rounded-lg border border-input bg-background cursor-pointer hover:bg-muted/40 transition-colors">
-                                        <input type="checkbox" wire:model="payment_methods.{{ $id }}"
-                                            class="h-4 w-4 rounded border-border text-primary focus:ring-primary">
-                                        <div>
-                                            <p class="text-sm font-medium">{{ $label }}</p>
-                                            <p class="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter">Otomatis / VA</p>
-                                        </div>
-                                    </label>
-                                @endforeach
                             </div>
                         </div>
                         
