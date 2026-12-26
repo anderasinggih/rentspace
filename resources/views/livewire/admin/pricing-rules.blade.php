@@ -10,11 +10,9 @@
             @endif
         </div>
 
-        <div class="mt-8 flow-root">
-            <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-                <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-                    <div class="overflow-hidden shadow ring-1 ring-border rounded-lg bg-background">
-                        <table class="min-w-full divide-y divide-border">
+        <div class="mt-4 lvn-card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-border">
                             <thead>
                                 <tr class="bg-muted/50">
                                     <th scope="col"
@@ -166,9 +164,6 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
-
-
             </div>
         </div>
 

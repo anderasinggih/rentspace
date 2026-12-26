@@ -1,15 +1,13 @@
 <div>
-    <div>
-    <div>
         <div class="flex items-center justify-between gap-3 mb-4">
             <!-- Pills Switcher -->
-            <div class="flex p-1 bg-muted/60 rounded-xl border border-border/50 backdrop-blur-sm shadow-xs">
+            <div class="flex p-1 bg-muted rounded-xl border border-border">
                 <button wire:click="setTab('units')"
-                    class="px-4 py-1.5 text-xs font-semibold transition-all duration-200 rounded-lg {{ $activeTab === 'units' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground' }}">
+                    class="px-4 py-1.5 text-xs font-medium transition-all duration-200 rounded-lg {{ $activeTab === 'units' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground' }}">
                     Unit
                 </button>
                 <button wire:click="setTab('categories')"
-                    class="px-4 py-1.5 text-xs font-semibold transition-all duration-200 rounded-lg {{ $activeTab === 'categories' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground' }}">
+                    class="px-4 py-1.5 text-xs font-medium transition-all duration-200 rounded-lg {{ $activeTab === 'categories' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground' }}">
                     Kategori
                 </button>
             </div>
@@ -72,11 +70,9 @@
                 </div>
             </div>
 
-            <div class="mt-4 flow-root">
-                <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-                    <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-                        <div class="overflow-hidden shadow ring-1 ring-border rounded-lg bg-background">
-                            <table class="min-w-full divide-y divide-border">
+            <div class="mt-4 lvn-card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-border">
                                 <thead>
                                     <tr class="bg-muted/50">
                                         <th scope="col"
@@ -100,15 +96,7 @@
                                         <tr wire:key="unit-row-{{ $unit->id }}"
                                             class="hover:bg-muted/50 transition-colors {{ $unit->trashed() ? 'bg-red-500/5' : (!$unit->is_active ? 'opacity-50' : '') }}">
                                             <td class="px-2 sm:px-6 py-1 sm:py-2 align-middle">
-                                                <div class="flex items-center gap-2">
-                                                    @if($unit->foto)
-                                                        <img src="/uploads/unit/{{ $unit->foto }}"
-                                                            alt="Foto {{ $unit->seri }}" loading="lazy"
-                                                            class="h-9 w-9 shrink-0 rounded-md border border-border object-cover">
-                                                    @else
-                                                        <div
-                                                            class="h-9 w-9 shrink-0 rounded-md border border-dashed border-border bg-muted/40"></div>
-                                                    @endif
+                                                <div class="flex items-center gap-2 min-w-0">
                                                     <div class="min-w-0">
                                                         <div
                                                             class="flex items-center gap-1.5 text-[11px] font-bold leading-tight sm:text-sm {{ $unit->trashed() ? 'text-red-900 dark:text-red-300' : '' }}">
@@ -231,7 +219,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        <div class="p-4 border-t border-border">
+                        <div class="p-3.5 border-t border-border">
                              <div class="flex flex-col md:flex-row items-center justify-between gap-6 px-2">
                                 <!-- Left: Rows & Info -->
                                 <div class="flex items-center gap-6 order-2 md:order-1">
@@ -271,7 +259,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
             </div>
         @else
             <div wire:key="tab-cats-content">
@@ -291,11 +278,9 @@
                 </div>
             </div>
 
-            <div class="mt-4 flow-root">
-                <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-                    <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-                        <div class="overflow-hidden shadow ring-1 ring-border rounded-lg bg-background">
-                            <table class="min-w-full divide-y divide-border">
+            <div class="mt-4 lvn-card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-border">
                                 <thead>
                                     <tr class="bg-muted/50">
                                         <th scope="col"
@@ -382,8 +367,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
             </div>
         @endif
 

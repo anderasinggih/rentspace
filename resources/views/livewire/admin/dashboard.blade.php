@@ -192,48 +192,44 @@
         </div>
     </div>
 
-    <!-- 2. Performance Summary -->
-    <div class="mb-5 admin-card rounded-xl overflow-hidden">
-        <div class="grid grid-cols-3 divide-x divide-border">
-            <div class="p-4 flex flex-col gap-1">
-                <span class="text-[11px] font-medium text-muted-foreground">Net Income</span>
-                <div class="flex flex-wrap items-baseline gap-1.5">
-                    <span class="text-base sm:text-lg font-semibold text-foreground tabular-nums tracking-tight">
-                        Rp{{ $periodNetRevenue >= 1000 ? round($periodNetRevenue / 1000, 1) . 'k' : number_format($periodNetRevenue, 0, ',', '.') }}
-                    </span>
-                    @if($gainNetRevenue !== null)
-                        <span class="text-[11px] font-medium tabular-nums {{ $gainNetRevenue >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
-                            {{ $gainNetRevenue >= 0 ? '+' : '' }}{{ $gainNetRevenue }}%
-                        </span>
-                    @endif
-                </div>
-            </div>
-            <div class="p-4 flex flex-col gap-1">
-                <span class="text-[11px] font-medium text-muted-foreground">Affiliate Fee</span>
-                <span class="text-base sm:text-lg font-semibold text-foreground tabular-nums tracking-tight">
-                    Rp{{ $periodCommissions >= 1000 ? round($periodCommissions / 1000, 1) . 'k' : number_format($periodCommissions, 0, ',', '.') }}
+    <!-- 2. Performance Summary (flat hairline row, no extra box fill) -->
+    <div class="mb-5 pb-4 border-b border-border grid grid-cols-3 sm:grid-cols-6 gap-x-4 gap-y-3">
+        <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-muted-foreground">Net Income</span>
+            <div class="flex flex-wrap items-baseline gap-1">
+                <span class="text-base font-semibold text-foreground tabular-nums tracking-tight">
+                    Rp{{ $periodNetRevenue >= 1000 ? round($periodNetRevenue / 1000, 1) . 'k' : number_format($periodNetRevenue, 0, ',', '.') }}
                 </span>
-            </div>
-            <div class="p-4 flex flex-col gap-1 sm:text-right">
-                <span class="text-[11px] font-medium text-muted-foreground">Margin ROI</span>
-                <span class="text-base sm:text-lg font-semibold text-emerald-500 tabular-nums tracking-tight">{{ round($profitEfficiency, 1) }}%</span>
+                @if($gainNetRevenue !== null)
+                    <span class="text-[10px] font-medium tabular-nums {{ $gainNetRevenue >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
+                        {{ $gainNetRevenue >= 0 ? '+' : '' }}{{ $gainNetRevenue }}%
+                    </span>
+                @endif
             </div>
         </div>
-        <div class="grid grid-cols-3 border-t border-border bg-muted/30 px-4 py-2.5 divide-x divide-border">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 pr-3">
-                <span class="text-[11px] text-muted-foreground">Total Orders</span>
-                <span class="text-xs font-semibold text-foreground tabular-nums">{{ $periodRentals }} <span class="font-normal text-muted-foreground">trx</span></span>
-            </div>
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 px-3">
-                <span class="text-[11px] text-muted-foreground">Avg. AOV</span>
-                <span class="text-xs font-semibold text-foreground tabular-nums">
-                    Rp{{ $avgOrderValue >= 1000 ? round($avgOrderValue / 1000, 1) . 'k' : number_format($avgOrderValue, 0, ',', '.') }}
-                </span>
-            </div>
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 pl-3">
-                <span class="text-[11px] text-muted-foreground">Avg. Duration</span>
-                <span class="text-xs font-semibold text-foreground tabular-nums">{{ round($avgDuration, 1) }} jam</span>
-            </div>
+        <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-muted-foreground">Affiliate Fee</span>
+            <span class="text-base font-semibold text-foreground tabular-nums tracking-tight">
+                Rp{{ $periodCommissions >= 1000 ? round($periodCommissions / 1000, 1) . 'k' : number_format($periodCommissions, 0, ',', '.') }}
+            </span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-muted-foreground">Margin ROI</span>
+            <span class="text-base font-semibold text-emerald-500 tabular-nums tracking-tight">{{ round($profitEfficiency, 1) }}%</span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-muted-foreground">Total Orders</span>
+            <span class="text-base font-semibold text-foreground tabular-nums">{{ $periodRentals }} <span class="text-[11px] font-normal text-muted-foreground">trx</span></span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-muted-foreground">Avg. AOV</span>
+            <span class="text-base font-semibold text-foreground tabular-nums">
+                Rp{{ $avgOrderValue >= 1000 ? round($avgOrderValue / 1000, 1) . 'k' : number_format($avgOrderValue, 0, ',', '.') }}
+            </span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-muted-foreground">Avg. Duration</span>
+            <span class="text-base font-semibold text-foreground tabular-nums">{{ round($avgDuration, 1) }} <span class="text-[11px] font-normal text-muted-foreground">jam</span></span>
         </div>
     </div>
 
@@ -592,8 +588,8 @@
             </div>
         </div>
 
-        <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="rounded-lg border border-border bg-muted/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h4 class="text-xs font-semibold text-foreground">Annual Review {{ $heatmapYear }}</h4>
                     <p class="text-[11px] text-muted-foreground mt-0.5">Ringkasan finansial & performa unit setahun penuh.</p>
@@ -610,7 +606,7 @@
                 </button>
             </div>
 
-            <div class="rounded-lg border border-border bg-muted/20 p-4 flex items-center gap-3">
+            <div class="flex items-center gap-3 md:pl-4 md:border-l border-border">
                 <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
