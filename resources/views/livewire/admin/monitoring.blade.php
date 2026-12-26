@@ -288,25 +288,24 @@
                             </div>
                         </div>
 
-                        <!-- Accordion Body (Full Info) -->
-                        <div x-show="expanded" x-collapse x-cloak class="border-t border-border bg-muted/20 p-4 space-y-4 text-xs">
+                        <!-- Accordion Body (Full Info) — zero padding on x-collapse wrapper for buttery-smooth open/close -->
+                        <div x-show="expanded" x-collapse.duration.220ms x-cloak class="overflow-hidden">
+                            <div class="border-t border-border bg-muted/20 p-4 space-y-4 text-xs">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <!-- Data Penyewa -->
                                 <div class="space-y-2.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <p class="font-semibold text-foreground truncate">{{ $rental->nama }}</p>
-                                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
-                                                <a href="https://wa.me/{{ \App\Helpers\CustomerHelper::formatWa($rental->no_wa) }}" target="_blank"
-                                                   class="text-[11px] font-medium text-emerald-500 hover:underline">{{ $rental->no_wa }}</a>
-                                                @if($rental->sosial_media)
-                                                    <span class="text-[11px] text-sky-500 truncate">{{ '@' . ltrim($rental->sosial_media, '@') }}</span>
-                                                @endif
-                                            </div>
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-foreground truncate">{{ $rental->nama }}</p>
+                                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                            <a href="https://wa.me/{{ \App\Helpers\CustomerHelper::formatWa($rental->no_wa) }}" target="_blank"
+                                               class="text-[11px] font-medium text-emerald-500 hover:underline">{{ $rental->no_wa }}</a>
+                                            @if($rental->sosial_media)
+                                                <span class="text-[11px] text-sky-500 truncate">{{ '@' . ltrim($rental->sosial_media, '@') }}</span>
+                                            @endif
+                                            @if($rental->tujuan_sewa)
+                                                <span class="text-[11px] text-primary font-medium truncate">· {{ $rental->tujuan_sewa }}</span>
+                                            @endif
                                         </div>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ $isOverdue ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500' }}">
-                                            {{ $isOverdue ? 'Overdue' : 'Rent' }}
-                                        </span>
                                     </div>
 
                                     <div class="grid grid-cols-2 gap-2 pt-1">
@@ -387,6 +386,7 @@
                                     </button>
                                 @endif
                             </div>
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -461,24 +461,23 @@
                             </div>
                         </div>
 
-                        <!-- Accordion Body (Full Info) -->
-                        <div x-show="expanded" x-collapse x-cloak class="border-t border-border bg-muted/20 p-4 space-y-4 text-xs">
+                        <!-- Accordion Body (Full Info) — zero padding on x-collapse wrapper for buttery-smooth open/close -->
+                        <div x-show="expanded" x-collapse.duration.220ms x-cloak class="overflow-hidden">
+                            <div class="border-t border-border bg-muted/20 p-4 space-y-4 text-xs">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div class="space-y-2.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <p class="font-semibold text-foreground truncate">{{ $rental->nama }}</p>
-                                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
-                                                <a href="https://wa.me/{{ \App\Helpers\CustomerHelper::formatWa($rental->no_wa) }}" target="_blank"
-                                                   class="text-[11px] font-medium text-emerald-500 hover:underline">{{ $rental->no_wa }}</a>
-                                                @if($rental->sosial_media)
-                                                    <span class="text-[11px] text-sky-500 truncate">{{ '@' . ltrim($rental->sosial_media, '@') }}</span>
-                                                @endif
-                                            </div>
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-foreground truncate">{{ $rental->nama }}</p>
+                                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                            <a href="https://wa.me/{{ \App\Helpers\CustomerHelper::formatWa($rental->no_wa) }}" target="_blank"
+                                               class="text-[11px] font-medium text-emerald-500 hover:underline">{{ $rental->no_wa }}</a>
+                                            @if($rental->sosial_media)
+                                                <span class="text-[11px] text-sky-500 truncate">{{ '@' . ltrim($rental->sosial_media, '@') }}</span>
+                                            @endif
+                                            @if($rental->tujuan_sewa)
+                                                <span class="text-[11px] text-primary font-medium truncate">· {{ $rental->tujuan_sewa }}</span>
+                                            @endif
                                         </div>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ $rental->status === 'paid' ? 'bg-sky-500/15 text-sky-500' : 'bg-amber-500/15 text-amber-500' }}">
-                                            {{ $rental->status === 'paid' ? 'Paid' : ($rental->status === 'pending_confirmation' ? 'Verifikasi' : 'Pending') }}
-                                        </span>
                                     </div>
 
                                     <div class="grid grid-cols-2 gap-2 pt-1">
@@ -568,6 +567,7 @@
                                         Batal
                                     </button>
                                 @endif
+                            </div>
                             </div>
                         </div>
                     </div>
