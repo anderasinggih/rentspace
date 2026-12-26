@@ -36,9 +36,9 @@
                     class="text-sm font-medium transition-colors {{ request()->routeIs('public.timeline') ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground' }}">
                     Jadwal
                 </a>
-                <a href="{{ route('public.about') }}" wire:navigate
-                    class="text-sm font-medium transition-colors {{ request()->routeIs('public.about') ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground' }}">
-                    Tentang & FAQ
+                <a href="/#faq"
+                    class="text-sm font-medium transition-colors text-muted-foreground hover:text-foreground">
+                    FAQ
                 </a>
                 @auth
                     @if(in_array(auth()->user()->role, ['admin', 'staff']))
@@ -132,9 +132,9 @@
             class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all {{ request()->is('/') ? 'bg-black/5 dark:bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground' }}">Beranda</a>
         <a href="{{ route('public.timeline') }}" wire:navigate
             class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all {{ request()->routeIs('public.timeline') ? 'bg-black/5 dark:bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground' }}">Jadwal</a>
-        <a href="{{ route('public.about') }}" wire:navigate
-            class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all {{ request()->routeIs('public.about') ? 'bg-black/5 dark:bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground' }}">
-            Tentang & FAQ</a>
+        <a href="/#faq" @click="publicMenuOpen = false"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground">
+            FAQ</a>
         @auth
             @if(in_array(auth()->user()->role, ['admin', 'staff']))
                 <a href="{{ route('admin.dashboard') }}" wire:navigate

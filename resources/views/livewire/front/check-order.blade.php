@@ -34,17 +34,21 @@
             </p>
         </div> -->
         <div class="text-center mb-2">
+            <p class="text-[11px] font-bold uppercase tracking-widest text-primary mb-1">Lacak Status</p>
             <h1 class="text-[21px] sm:text-[34px] font-black tracking-tight text-foreground leading-tight">Cek Pesanan</h1>
             <p class="mt-2 text-[13px] sm:text-[16px] text-muted-foreground">Masukkan nomor WhatsApp Anda, tanpa perlu login.</p>
         </div>
 
-        <!-- Form Cek Pesanan (Nomor HP saja) -->
-        <form wire:submit="search" class="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
-            <div class="flex flex-col sm:flex-row gap-2.5">
-                <input type="tel" wire:model="no_wa" inputmode="numeric" placeholder="Contoh: 081234567890"
-                    class="flex-1 h-12 rounded-xl border border-input bg-background px-4 text-[16px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shadow-xs">
+        <!-- Form Cek Pesanan (Modular rs-card + rs-input + rs-btn-primary) -->
+        <form wire:submit="search" class="rs-card p-4 sm:p-5 space-y-3">
+            <label for="check-order-wa" class="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Nomor WhatsApp / HP
+            </label>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input id="check-order-wa" type="tel" wire:model="no_wa" inputmode="numeric" placeholder="081234567890"
+                    class="rs-input flex-1">
                 <button type="submit" wire:loading.attr="disabled"
-                    class="h-12 px-7 rounded-xl bg-primary text-primary-foreground text-[16px] font-bold hover:bg-primary/90 active:scale-[0.98] transition-all shadow-md shadow-primary/20 shrink-0">
+                    class="rs-btn-primary shrink-0 w-full sm:w-auto px-7">
                     <span wire:loading.remove wire:target="search">Cari Pesanan</span>
                     <span wire:loading wire:target="search">Mencari...</span>
                 </button>
@@ -53,9 +57,9 @@
                 <p class="text-[13px] text-red-600 dark:text-red-400 font-medium">{{ $message }}</p>
             @enderror
             @if($orders !== null)
-                <div class="flex items-center justify-between text-[13px] text-muted-foreground pt-1">
-                    <span>Menampilkan pesanan untuk <strong class="text-foreground">{{ $no_wa }}</strong></span>
-                    <button type="button" wire:click="clearSearch" class="text-primary font-semibold hover:underline">Ganti Nomor</button>
+                <div class="flex items-center justify-between text-[13px] text-muted-foreground pt-2 border-t border-border">
+                    <span>Pesanan untuk <strong class="text-foreground">{{ $no_wa }}</strong></span>
+                    <button type="button" wire:click="clearSearch" class="text-primary font-bold hover:underline">Ganti Nomor</button>
                 </div>
             @endif
         </form>
@@ -564,7 +568,7 @@
                     {{-- Action Button --}}
                     <div class="pt-2">
                         <button type="button" wire:click="clearSearch"
-                            class="w-full flex justify-center items-center gap-2 rounded-2xl bg-card text-foreground border border-border text-[13px] font-bold px-4 py-3.5 hover:bg-muted transition-all shadow-sm">
+                            class="rs-btn-secondary w-full">
                             Cari Nomor WhatsApp Lain
                         </button>
                     </div>

@@ -209,6 +209,56 @@
                 </div>
             </div>
 
+            <!-- Galeri Foto Grid Landing Page -->
+            <div class="bg-background rounded-xl border border-border overflow-hidden shadow-sm mt-6 w-full">
+                <div class="p-4 border-b border-border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-foreground">Galeri Foto Landing Page</h2>
+                        <p class="text-xs text-muted-foreground">Upload foto unit atau testimoni pelanggan untuk ditampilkan sebagai grid foto di halaman depan.</p>
+                    </div>
+                    <span class="text-xs font-semibold text-muted-foreground">{{ count($landing_gallery) }} foto</span>
+                </div>
+                <div class="p-4 space-y-4">
+                    @if (session()->has('gallery_message'))
+                        <div class="p-3 text-sm text-emerald-700 dark:text-emerald-300 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                            {{ session('gallery_message') }}
+                        </div>
+                    @endif
+
+                    @if(auth()->user()->role === 'admin')
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3.5 rounded-xl border border-dashed border-border bg-muted/20">
+                            <input type="file" wire:model="gallery_photos" multiple accept="image/png,image/jpeg,image/webp"
+                                class="flex-1 text-xs text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer">
+                            <button type="button" wire:click="uploadGalleryPhotos" wire:loading.attr="disabled"
+                                class="h-9 px-5 rounded-full bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-95 transition-all shadow-sm shrink-0">
+                                <span wire:loading.remove wire:target="uploadGalleryPhotos,gallery_photos">Upload Foto</span>
+                                <span wire:loading wire:target="uploadGalleryPhotos,gallery_photos">Mengunggah...</span>
+                            </button>
+                        </div>
+                        @error('gallery_photos') <p class="text-xs text-red-500 font-medium">{{ $message }}</p> @enderror
+                        @error('gallery_photos.*') <p class="text-xs text-red-500 font-medium">{{ $message }}</p> @enderror
+                    @endif
+
+                    @if(count($landing_gallery) > 0)
+                        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                            @foreach($landing_gallery as $idx => $photo)
+                                <div class="group relative aspect-square rounded-xl overflow-hidden border border-border bg-muted">
+                                    <img src="/uploads/gallery/{{ $photo }}" alt="Gallery {{ $idx + 1 }}" class="w-full h-full object-cover">
+                                    @if(auth()->user()->role === 'admin')
+                                        <button type="button" wire:click="deleteGalleryPhoto({{ $idx }})" wire:confirm="Hapus foto ini dari galeri?"
+                                            class="absolute top-2 right-2 h-7 w-7 rounded-full bg-red-600/90 text-white flex items-center justify-center text-xs font-bold shadow hover:bg-red-700 transition-colors">
+                                            &times;
+                                        </button>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="text-xs text-muted-foreground text-center py-4">Belum ada foto di galeri. Upload foto pertama di atas untuk menampilkan grid foto di landing page.</p>
+                    @endif
+                </div>
+            </div>
+
             <!-- Contextual Greetings Setting -->
             <div class="bg-background rounded-xl border border-border overflow-hidden shadow-sm mt-6 w-full">
                 <div class="p-5 border-b border-border bg-muted/30 flex flex-col md:flex-row md:items-center justify-between gap-6">

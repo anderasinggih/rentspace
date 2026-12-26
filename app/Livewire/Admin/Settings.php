@@ -21,6 +21,8 @@ class Settings extends Component
     public $hero;
     public $hero2;
     public $hero3;
+    public $gallery_photos = [];
+    public $landing_gallery = [];
     public $perPage = 10;
 
     public $editingUserId = null;
@@ -180,6 +182,8 @@ class Settings extends Component
 
         $savedFaq = \App\Models\Setting::getVal('about_faq_items', json_encode([]));
         $this->about_faq_items = json_decode($savedFaq, true) ?: [];
+        $savedGallery = \App\Models\Setting::getVal('landing_gallery', json_encode([]));
+        $this->landing_gallery = json_decode($savedGallery, true) ?: [];
 
         $this->qris = \App\Models\Setting::getVal('qris', 'default.jpg');
         $this->hero = \App\Models\Setting::getVal('hero', 'default.jpg');
@@ -1201,6 +1205,85 @@ class Settings extends Component
         $this->reset($photoProp);
 
         session()->flash('hero_message', "Hero foto slot $slot berhasil diperbarui!");
+    }
+
+    public function uploadGalleryPhotos()
+    {
+        if (auth()->user()->role !== 'admin') return;
+
+        $this->validate([
+            'gallery_photos' => 'required|array|min:1',
+            'gallery_photos.*' => 'image|max:6144|mimes:jpg,jpeg,png,webp',
+        ], [
+            'gallery_photos.required' => 'Pilih minimal 1 foto untuk diunggah.',
+            'gallery_photos.*.image' => 'Semua file harus berupa gambar.',
+            'gallery_photos.*.max' => 'Ukuran maksimal tiap foto adalah 6MB.',
+        ]);
+
+        $dirs = array_unique(array_filter([
+            public_path('uploads/gallery'),
+            rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/') !== '' ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/uploads/gallery' : null,
+        ]));
+
+        foreach ($dirs as $dir) {
+            if (!file_exists($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+        }
+
+        $added = 0;
+        foreach ($this->gallery_photos as $photo) {
+            $ext = strtolower($photo->getClientOriginalExtension() ?: 'jpg');
+            $filename = 'gal_' . time() . '_' . uniqid() . '.' . $ext;
+            $bytes = file_get_contents($photo->getRealPath());
+            if ($bytes === false) continue;
+
+            foreach ($dirs as $dir) {
+                if (is_dir($dir)) {
+                    @file_put_contents($dir . '/' . $filename, $bytes);
+                }
+            }
+
+            $this->landing_gallery[] = $filename;
+            $added++;
+        }
+
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'landing_gallery'],
+            ['value' => json_encode(array_values($this->landing_gallery))]
+        );
+
+        $this->reset('gallery_photos');
+        session()->flash('gallery_message', "{$added} foto berhasil ditambahkan ke galeri landing page!");
+    }
+
+    public function deleteGalleryPhoto($index)
+    {
+        if (auth()->user()->role !== 'admin') return;
+        if (!isset($this->landing_gallery[$index])) return;
+
+        $filename = basename((string) $this->landing_gallery[$index]);
+        $dirs = array_unique(array_filter([
+            public_path('uploads/gallery'),
+            rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/') !== '' ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/uploads/gallery' : null,
+        ]));
+
+        foreach ($dirs as $dir) {
+            $path = $dir . '/' . $filename;
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
+
+        unset($this->landing_gallery[$index]);
+        $this->landing_gallery = array_values($this->landing_gallery);
+
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'landing_gallery'],
+            ['value' => json_encode($this->landing_gallery)]
+        );
+
+        session()->flash('gallery_message', 'Foto berhasil dihapus dari galeri.');
     }
 
     public function saveQris()

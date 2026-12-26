@@ -101,6 +101,9 @@
         {{-- Active Promos --}}
         @include('front.home.promos')
 
+        {{-- Photo Grid Gallery --}}
+        @include('front.home.gallery')
+
         {{-- How To Order & Testimonials --}}
         @include('front.home.features')
 
@@ -111,7 +114,10 @@
             'statsTotalHours' => $statsTotalHours
         ])
 
-        {{-- Store Location Map (Leaflet Satellite) --}}
+        {{-- FAQ Section --}}
+        @include('front.home.faq')
+
+        {{-- Store Location Map (Leaflet Satellite HD) --}}
         @include('front.home.location')
     </div>
 @endcomponent

@@ -15,7 +15,7 @@
         $unitNames = $rental->units->pluck('seri')->join(', ');
     @endphp
 
-    <div class="w-full max-w-md bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+    <div class="rs-card w-full max-w-md overflow-hidden">
         <!-- Header -->
         <div class="px-5 py-5 text-center border-b border-border">
             <p class="text-[11px] font-bold uppercase tracking-widest text-primary mb-1.5">{{ $rental->booking_code }}</p>
@@ -111,18 +111,18 @@
 
                     <div class="space-y-2.5 pt-1">
                         <button wire:click="confirmManualPayment" wire:loading.attr="disabled"
-                            class="w-full h-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold hover:bg-primary/90 transition-all text-[16px] active:scale-[0.98]">
+                            class="rs-btn-primary w-full h-12 text-[16px]">
                             <span wire:loading.remove wire:target="confirmManualPayment">Saya Sudah Bayar</span>
                             <span wire:loading wire:target="confirmManualPayment">Mengirim konfirmasi...</span>
                         </button>
 
                         <a href="{{ $waUrl }}" target="_blank"
-                            class="w-full h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold hover:bg-emerald-700 transition-all text-[16px]">
+                            class="w-full h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold hover:bg-emerald-700 transition-all text-[16px] shadow-md shadow-emerald-600/20">
                             Kirim Bukti ke WhatsApp
                         </a>
 
                         <button wire:click="resetPayment"
-                            class="w-full h-11 rounded-xl border border-border bg-background text-foreground flex items-center justify-center font-semibold hover:bg-muted transition-all text-[13px]">
+                            class="rs-btn-secondary w-full h-11 text-[13px]">
                             Ubah Metode Pembayaran
                         </button>
                     </div>

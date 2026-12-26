@@ -20,13 +20,13 @@
         </div>
 
         <a href="{{ $mapsLink }}" target="_blank" rel="noopener noreferrer"
-           class="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full bg-primary text-primary-foreground text-[13px] font-bold hover:bg-primary/90 transition-all shrink-0 w-full sm:w-auto">
+           class="rs-btn-primary shrink-0 w-full sm:w-auto">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
             <span>Buka di Google Maps</span>
         </a>
     </div>
 
-    <div class="relative rounded-2xl overflow-hidden border border-border bg-card shadow-md">
+    <div class="rs-card relative overflow-hidden">
         <div id="rentspace-location-map"
              data-lat="{{ $mapLat }}"
              data-lng="{{ $mapLng }}"
@@ -54,20 +54,19 @@
 
             const map = L.map(el, {
                 center: [lat, lng],
-                zoom: 17,
+                zoom: 18,
+                maxZoom: 21,
                 scrollWheelZoom: false,
                 attributionControl: true
             });
 
-            // Mode Satelit (Esri World Imagery) + label nama jalan/tempat
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                maxZoom: 19,
-                attribution: 'Tiles &copy; Esri'
-            }).addTo(map);
-
-            L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-                maxZoom: 19,
-                opacity: 0.9
+            // Mode Satelit Hybrid HD (Google Satellite + label jalan & bangunan tajam, retina-ready)
+            L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                maxZoom: 21,
+                maxNativeZoom: 20,
+                detectRetina: true,
+                attribution: '&copy; Google Maps'
             }).addTo(map);
 
             const pinIcon = L.divIcon({
