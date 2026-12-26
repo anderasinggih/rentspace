@@ -15,7 +15,7 @@
         const metaTheme = document.getElementById('meta-theme-color');
         if (metaTheme) metaTheme.setAttribute('content', this.darkMode ? '#000000' : '#f5f5f7');
     }
-}" class="sticky z-50 mx-auto px-4 w-full max-w-6xl mb-6" style="top: calc(0.75rem + env(safe-area-inset-top, 0px));">
+}" class="sticky z-50 mx-auto px-4 w-full max-w-6xl mb-3" style="top: calc(0.75rem + env(safe-area-inset-top, 0px));">
     <nav
         class="flex items-center justify-between w-full h-14 sm:h-16 border border-border bg-card/90 backdrop-blur-md shadow-sm rounded-full px-5 sm:px-6 transition-all duration-200">
         <!-- Left Side: Logo & Links -->

@@ -1,4 +1,4 @@
-<div class="pt-6 pb-32 sm:pb-12 px-4 sm:px-6 lg:px-8 bg-background min-h-screen sm:min-h-[calc(100vh-4rem)]">
+<div class="pt-0 pb-32 sm:pb-12 px-3 sm:px-6 lg:px-8 bg-background min-h-screen sm:min-h-[calc(100vh-4rem)]">
 <style>
     /* Fix iOS Safari Scroll Lock and Height Constraints */
     html, body {
@@ -21,12 +21,8 @@
 </style>
 
     <div class="max-w-4xl mx-auto">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 sm:mb-8">
-            <h1 class="text-3xl font-extrabold tracking-tight text-foreground">Formulir Penyewaan</h1>
-        </div>
-
         <div x-data="bookingForm()" 
-            class="bg-background rounded-2xl shadow-sm border border-border p-4 sm:p-6">
+            class="bg-card rounded-2xl shadow-sm border border-border p-4 sm:p-6">
             <form wire:submit.prevent="submit" class="space-y-8 pb-6 sm:pb-0">
 
                 <!-- Progress Bar -->
