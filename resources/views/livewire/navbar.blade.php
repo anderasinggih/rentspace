@@ -22,8 +22,8 @@
         <div class="flex items-center">
             <!-- Logo Box -->
             <a href="/" wire:navigate
-                class="font-black tracking-tight text-foreground flex items-center mr-6 shrink-0 transition-opacity hover:opacity-80 text-base sm:text-lg">
-                <span>RENT<span class="text-primary">SPACE</span></span>
+                class="font-black tracking-tight text-foreground flex items-center mr-6 shrink-0 transition-opacity hover:opacity-80 text-[16px]">
+                <span>RENTSPACE</span>
             </a>
 
             <!-- Desktop Navigation Links -->

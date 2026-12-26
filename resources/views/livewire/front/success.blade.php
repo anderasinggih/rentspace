@@ -151,24 +151,24 @@
             <div class="h-px bg-border/50"></div>
 
             <!-- Price Breakdown -->
-            <div class="space-y-2 text-sm">
-                <div class="flex justify-between text-muted-foreground text-xs">
+            <div class="space-y-2.5 text-[13px]">
+                <div class="flex justify-between text-muted-foreground text-[13px]">
                     <span>Metode Pembayaran</span>
-                    <span class="font-medium">{{ strtoupper($rental->metode_pembayaran ?? 'Online') }}</span>
+                    <span class="font-semibold text-foreground">{{ strtoupper($rental->metode_pembayaran ?? 'Online') }}</span>
                 </div>
-                <div class="flex justify-between text-muted-foreground text-xs">
+                <div class="flex justify-between text-muted-foreground text-[13px]">
                     <span>Subtotal Harga</span>
-                    <span class="font-medium">Rp {{ number_format($rental->subtotal_harga, 0, ',', '.') }}</span>
+                    <span class="font-semibold tabular-nums">Rp {{ number_format($rental->subtotal_harga, 0, ',', '.') }}</span>
                 </div>
                 @if($rental->potongan_diskon > 0)
-                    <div class="flex justify-between text-rose-500 text-xs">
+                    <div class="flex justify-between text-rose-500 text-[13px]">
                         <span>Potongan Diskon</span>
-                        <span class="font-medium">- Rp {{ number_format($rental->potongan_diskon, 0, ',', '.') }}</span>
+                        <span class="font-semibold tabular-nums">- Rp {{ number_format($rental->potongan_diskon, 0, ',', '.') }}</span>
                     </div>
                 @endif
-                <div class="flex justify-between items-center pt-2 mt-1 border-t border-dashed border-border/60">
-                    <span class="font-bold">{{ $rental->metode_pembayaran === 'cash' ? 'Total Tunai' : 'Total Tagihan' }}</span>
-                    <span class="text-xl font-black text-foreground">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</span>
+                <div class="pt-3 mt-1 border-t border-dashed border-border/60 text-center">
+                    <p class="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1">{{ $rental->metode_pembayaran === 'cash' ? 'Total Tunai' : 'Total Tagihan' }}</p>
+                    <p class="text-[34px] font-black text-foreground tracking-tight tabular-nums leading-none">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</p>
                 </div>
             </div>
 

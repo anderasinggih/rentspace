@@ -190,7 +190,7 @@
                                     <!-- Total & Pay Button -->
                                     <div class="flex items-center gap-3 shrink-0">
                                         <div class="text-right">
-                                            <div class="text-sm font-bold text-foreground">Rp
+                                            <div class="text-[21px] font-black text-foreground tracking-tight tabular-nums leading-none">Rp
                                                 {{ number_format($order->grand_total, 0, ',', '.') }}</div>
                                             <p class="text-[10px] text-muted-foreground mt-0.5">
                                                 {{ $order->waktu_mulai->format('d/m') }} &ndash;
@@ -317,8 +317,8 @@
                                                 <div class="h-px bg-border"></div>
 
                                                 <div class="flex justify-between items-center">
-                                                    <span class="text-sm font-bold text-foreground">Grand Total</span>
-                                                    <span class="text-base font-extrabold text-primary">Rp
+                                                    <span class="text-[13px] font-bold text-foreground">Grand Total</span>
+                                                    <span class="text-[21px] font-black text-primary tracking-tight tabular-nums">Rp
                                                         {{ number_format($order->grand_total, 0, ',', '.') }}</span>
                                                 </div>
                                             </div>

@@ -275,7 +275,7 @@
                                 <span class="text-[9px] text-muted-foreground mt-1">*Harga final akan dihitung otomatis termasuk promo</span>
                             </div>
                             <div class="text-right">
-                                <span class="text-lg font-black text-primary" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(subtotal)"></span>
+                                <span class="text-[21px] font-black text-primary tracking-tight tabular-nums" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(subtotal)"></span>
                             </div>
                         </div>
                     </div>
@@ -553,8 +553,8 @@
                         </div>
                         @endif
                         <div class="pt-4 border-t border-border flex justify-between items-center">
-                            <span class="font-bold text-[12px] sm:text-sm text-foreground">Grand total</span>
-                            <span class="font-black text-base sm:text-lg text-primary ">Rp {{ number_format($grand_total, 0, ',',
+                            <span class="font-bold text-[13px] text-foreground">Grand total</span>
+                            <span class="font-black text-[34px] text-primary tracking-tight tabular-nums leading-none">Rp {{ number_format($grand_total, 0, ',',
                                 '.') }}</span>
                         </div>
                     </div>
@@ -706,8 +706,8 @@
                         <span class="font-bold">+<span x-text="$wire.jam_bonus"></span> Jam</span>
                     </div>
                     <div class="pt-2 border-t border-border flex justify-between items-center">
-                        <span class="text-xs font-bold text-foreground">Total Estimasi</span>
-                        <span class="text-base font-black text-primary" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, subtotal - (potonganDiskon || 0)))"></span>
+                        <span class="text-[13px] font-bold text-foreground">Total Estimasi</span>
+                        <span class="text-[21px] font-black text-primary tracking-tight tabular-nums" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, subtotal - (potonganDiskon || 0)))"></span>
                     </div>
                 </div>
             </div>
@@ -724,7 +724,7 @@
                         </svg>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-sm font-black text-primary" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, subtotal - (potonganDiskon || 0)))"></span>
+                        <span class="text-[21px] font-black text-primary tracking-tight tabular-nums leading-none" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, subtotal - (potonganDiskon || 0)))"></span>
                         
                         <span x-show="potonganDiskon > 0" 
                             class="inline-flex items-center rounded-full border border-transparent bg-green-500/10 px-1.5 py-0.5 text-[9px] font-bold text-green-600 dark:text-green-400">
@@ -758,10 +758,10 @@
                 <div>
                     <template x-if="selectedIds.length > 0">
                         <div class="flex items-center gap-3">
-                            <span class="text-xs text-muted-foreground font-semibold">
+                            <span class="text-[13px] text-muted-foreground font-semibold">
                                 Estimasi (<span class="font-bold text-foreground" x-text="selectedIds.length"></span> unit):
                             </span>
-                            <span class="text-base font-black text-primary" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, subtotal - (potonganDiskon || 0)))"></span>
+                            <span class="text-[21px] font-black text-primary tracking-tight tabular-nums" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, subtotal - (potonganDiskon || 0)))"></span>
                             <template x-if="potonganDiskon > 0">
                                 <span class="inline-flex items-center rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-bold text-green-600 dark:text-green-400">
                                     -Rp<span x-text="new Intl.NumberFormat('id-ID').format(potonganDiskon)"></span>
