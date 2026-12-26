@@ -89,7 +89,7 @@
             <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted border border-border">
                 @foreach([7 => '7H', 14 => '14H', 30 => '30H'] as $d => $label)
                     <button wire:click="setDaysCount({{ $d }})" type="button"
-                        class="px-2.5 h-7 rounded-md text-[11px] font-medium transition cursor-pointer {{ $daysCount === $d ? 'bg-card text-foreground border border-border' : 'text-muted-foreground hover:text-foreground' }}">
+                        class="px-2.5 h-7 rounded-md text-[11px] font-medium transition cursor-pointer {{ $daysCount === $d ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground' }}">
                         {{ $label }}
                     </button>
                 @endforeach
@@ -113,7 +113,7 @@
     <!-- Horizontal Continuous Timeline over Crisp Boxed Grid (Active Units Only) -->
     <section class="monitoring-timeline-only space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-            <span class="text-xs font-medium text-muted-foreground">Timeline Unit Aktif</span>
+            <span class="text-xs font-medium text-primary">Timeline Unit Aktif</span>
             <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Renting</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Paid</span>
@@ -141,12 +141,12 @@
                         </div>
                         <div class="flex-1 flex">
                             @foreach($dates as $day)
-                                <div class="flex-1 border-r border-border last:border-r-0 py-2 text-center {{ $day->isToday() ? 'bg-primary/10' : ($day->isWeekend() ? 'bg-muted/40' : '') }}"
+                                <div class="flex-1 border-r border-border last:border-r-0 py-2 text-center {{ $day->isToday() ? 'bg-primary/15' : ($day->isWeekend() ? 'bg-muted/40' : '') }}"
                                      style="min-width: {{ $dayWidthPx }}px;">
                                     <div class="text-[10px] font-medium {{ $day->isToday() ? 'text-primary' : 'text-muted-foreground' }}">
                                         {{ $day->locale('id')->translatedFormat('D') }}
                                     </div>
-                                    <div class="text-[11px] font-semibold tabular-nums mt-0.5 {{ $day->isToday() ? 'text-primary' : 'text-foreground' }}">
+                                    <div class="mt-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums leading-none {{ $day->isToday() ? 'bg-primary text-primary-foreground' : 'text-foreground' }}">
                                         {{ $day->format('d/m') }}
                                     </div>
                                 </div>

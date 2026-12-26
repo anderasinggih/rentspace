@@ -233,3 +233,16 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   background: var(--primary-soft);
   color: var(--primary);
 }
+
+/* Subtle top ambient accent depth (LVN Cloud inspired, calm & crisp) */
+.lvn-accent-surface {
+  background-image: radial-gradient(
+    ellipse 80% 240px at 50% -80px,
+    color-mix(in srgb, var(--primary) 9%, transparent),
+    transparent 70%
+  );
+}
+
+.lvn-kpi-accent {
+  color: var(--primary);
+}

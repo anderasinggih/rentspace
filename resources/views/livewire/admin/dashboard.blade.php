@@ -52,7 +52,7 @@
         </div>
 
         <!-- Period Filter -->
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border overflow-x-auto no-scrollbar max-w-full">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-muted border border-border overflow-x-auto no-scrollbar max-w-full">
             @php
                 $presets = [
                     ['val' => '7', 'label' => '7D'],
@@ -65,7 +65,7 @@
             @endphp
             @foreach($presets as $p)
                 <button wire:click="selectPreset('{{ $p['val'] }}')"
-                    class="px-3 h-7 rounded-lg text-[11px] font-medium transition-colors shrink-0 {{ $preset === $p['val'] ? 'admin-card-active shadow-xs' : 'text-muted-foreground hover:text-foreground' }}">
+                    class="px-3 h-7 rounded-lg text-[11px] font-medium transition-colors shrink-0 {{ $preset === $p['val'] ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground' }}">
                     {{ $p['label'] }}
                 </button>
             @endforeach
@@ -109,10 +109,10 @@
         </div>
     @endif
 
-    <!-- 1. Snapshot Grid (Clean KPI Cards) -->
-    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3 mb-5">
-        <div class="admin-card rounded-xl p-3.5">
-            <div class="flex items-center justify-between gap-1 mb-2">
+    <!-- 1. Snapshot Strip (single container, blue accent depth, no box spam) -->
+    <div class="lvn-card overflow-hidden grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-x divide-border mb-5">
+        <div class="p-3.5 border-b xl:border-b-0 border-border">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[11px] font-medium text-muted-foreground truncate">Discount Spent</p>
                 @if($gainDiscounts !== null)
                     <span class="text-[10px] font-medium tabular-nums {{ $gainDiscounts >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
@@ -121,64 +121,49 @@
                 @endif
             </div>
             <div class="flex items-baseline gap-1 tabular-nums">
-                <span class="text-[11px] text-muted-foreground">Rp</span>
-                <span class="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-none">
+                <span class="text-[11px] text-primary/70">Rp</span>
+                <span class="text-lg font-semibold text-foreground tracking-tight leading-none">
                     {{ $periodDiscounts >= 1000 ? round($periodDiscounts / 1000, 1) . 'k' : number_format($periodDiscounts, 0, ',', '.') }}
                 </span>
             </div>
         </div>
 
-        <div class="admin-card rounded-xl p-3.5">
-            <div class="flex items-center justify-between gap-1 mb-2">
+        <div class="p-3.5 border-b xl:border-b-0 border-border">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[11px] font-medium text-muted-foreground truncate">Order Queue</p>
-                @if($gainPendingRentals !== null)
-                    <span class="text-[10px] font-medium tabular-nums {{ $gainPendingRentals >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
-                        {{ $gainPendingRentals >= 0 ? '▲' : '▼' }}{{ abs($gainPendingRentals) }}%
-                    </span>
-                @endif
             </div>
             <div class="flex items-baseline gap-1.5 tabular-nums">
-                <span class="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-none">{{ $pendingRentals }}</span>
+                <span class="text-lg font-semibold text-foreground tracking-tight leading-none">{{ $pendingRentals }}</span>
                 <span class="text-[11px] text-muted-foreground">trx</span>
             </div>
         </div>
 
-        <div class="admin-card rounded-xl p-3.5">
-            <div class="flex items-center justify-between gap-1 mb-2">
+        <div class="p-3.5 border-b xl:border-b-0 border-border">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[11px] font-medium text-muted-foreground truncate">Pending Balance</p>
-                @if($gainPendingRevenue !== null)
-                    <span class="text-[10px] font-medium tabular-nums {{ $gainPendingRevenue >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
-                        {{ $gainPendingRevenue >= 0 ? '▲' : '▼' }}{{ abs($gainPendingRevenue) }}%
-                    </span>
-                @endif
             </div>
             <div class="flex items-baseline gap-1 tabular-nums">
-                <span class="text-[11px] text-muted-foreground">Rp</span>
-                <span class="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-none">
+                <span class="text-[11px] text-amber-500/80">Rp</span>
+                <span class="text-lg font-semibold text-foreground tracking-tight leading-none">
                     {{ $pendingRevenue >= 1000 ? round($pendingRevenue / 1000, 1) . 'k' : number_format($pendingRevenue, 0, ',', '.') }}
                 </span>
             </div>
         </div>
 
-        <div class="admin-card rounded-xl p-3.5">
-            <div class="flex items-center justify-between gap-1 mb-2">
+        <div class="p-3.5 border-b md:border-b-0 border-border">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[11px] font-medium text-muted-foreground truncate">Unrealized Income</p>
-                @if($gainUnrealizedRevenue !== null)
-                    <span class="text-[10px] font-medium tabular-nums {{ $gainUnrealizedRevenue >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
-                        {{ $gainUnrealizedRevenue >= 0 ? '▲' : '▼' }}{{ abs($gainUnrealizedRevenue) }}%
-                    </span>
-                @endif
             </div>
             <div class="flex items-baseline gap-1 tabular-nums">
-                <span class="text-[11px] text-muted-foreground">Rp</span>
-                <span class="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-none">
+                <span class="text-[11px] text-primary/70">Rp</span>
+                <span class="text-lg font-semibold text-primary tracking-tight leading-none">
                     {{ $unrealizedRevenue >= 1000 ? round($unrealizedRevenue / 1000, 1) . 'k' : number_format($unrealizedRevenue, 0, ',', '.') }}
                 </span>
             </div>
         </div>
 
-        <div class="admin-card rounded-xl p-3.5">
-            <div class="flex items-center justify-between gap-1 mb-2">
+        <div class="p-3.5">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[11px] font-medium text-muted-foreground truncate">Realized Today</p>
                 @if($gainTodayRevenue !== null)
                     <span class="text-[10px] font-medium tabular-nums {{ $gainTodayRevenue >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
@@ -187,15 +172,15 @@
                 @endif
             </div>
             <div class="flex items-baseline gap-1 tabular-nums">
-                <span class="text-[11px] text-muted-foreground">Rp</span>
-                <span class="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-none">
+                <span class="text-[11px] text-emerald-500/80">Rp</span>
+                <span class="text-lg font-semibold text-foreground tracking-tight leading-none">
                     {{ $todayRevenue >= 1000 ? round($todayRevenue / 1000, 1) . 'k' : number_format($todayRevenue, 0, ',', '.') }}
                 </span>
             </div>
         </div>
 
-        <div class="admin-card rounded-xl p-3.5">
-            <div class="flex items-center justify-between gap-1 mb-2">
+        <div class="p-3.5">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[11px] font-medium text-muted-foreground truncate">Today's Rentals</p>
                 @if($gainTodayRentals !== null)
                     <span class="text-[10px] font-medium tabular-nums {{ $gainTodayRentals >= 0 ? 'text-emerald-500' : 'text-red-500' }}">
@@ -204,7 +189,7 @@
                 @endif
             </div>
             <div class="flex items-baseline gap-1.5 tabular-nums">
-                <span class="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-none">{{ $todayRentals }}</span>
+                <span class="text-lg font-semibold text-foreground tracking-tight leading-none">{{ $todayRentals }}</span>
                 <span class="text-[11px] text-muted-foreground">units</span>
             </div>
         </div>

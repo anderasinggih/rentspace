@@ -115,7 +115,7 @@
     </script>
 </head>
 
-<body class="bg-background min-h-screen text-foreground antialiased font-sans flex flex-col md:flex-row">
+<body class="bg-background lvn-accent-surface min-h-screen text-foreground antialiased font-sans flex flex-col md:flex-row">
 
     <livewire:admin.admin-navbar />
     <livewire:admin.command-palette />
