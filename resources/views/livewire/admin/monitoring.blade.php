@@ -177,88 +177,365 @@
         </div>
     </section>
 
-    <!-- Operational Lists -->
+    <!-- Operational Lists (Full Info Collapsible Accordions — LVN Cloud Style) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Sedang Disewa -->
+        <!-- 1. Sedang Disewa -->
         <section class="space-y-2">
             <div class="flex items-center justify-between px-1">
                 <span class="text-xs font-medium text-muted-foreground">Unit Sedang Disewa</span>
-                <span class="text-xs text-muted-foreground tabular-nums">{{ $activeRentals->count() }} aktif</span>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-500 tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    {{ $activeRentals->count() }} aktif
+                </span>
             </div>
-            <div class="lvn-card divide-y divide-border overflow-hidden">
+
+            <div class="space-y-2">
                 @forelse($activeRentals as $rental)
                     @php $isOverdue = $rental->waktu_selesai->isPast(); @endphp
-                    <div class="p-3.5 flex items-center justify-between gap-3 hover:bg-muted/30 transition">
-                        <button type="button" wire:click="selectRental({{ $rental->id }})" class="min-w-0 flex-1 text-left cursor-pointer">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="text-xs font-semibold text-foreground truncate">{{ $rental->units->pluck('seri')->join(', ') ?: 'Unit' }}</span>
-                                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ $isOverdue ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500' }}">
-                                    {{ $isOverdue ? 'Telat' : 'Renting' }}
-                                </span>
+                    <div x-data="{ expanded: false }"
+                         class="lvn-card overflow-hidden transition-colors {{ $isOverdue ? 'border-rose-500/40' : '' }}">
+                        <!-- Accordion Header -->
+                        <div @click="expanded = !expanded"
+                             class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/30 transition">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    @foreach($rental->units as $u)
+                                        <span class="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground">#{{ str_pad($u->id, 3, '0', STR_PAD_LEFT) }}</span>
+                                    @endforeach
+                                    <span class="text-xs font-semibold truncate {{ $isOverdue ? 'text-rose-500' : 'text-foreground' }}">
+                                        {{ $rental->units->pluck('seri')->join(', ') ?: 'Unit' }}
+                                    </span>
+                                    @if($isOverdue)
+                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/15 text-rose-500">Telat</span>
+                                    @endif
+                                </div>
+                                <p class="text-[11px] text-muted-foreground mt-1 truncate">
+                                    <span class="font-medium text-foreground">{{ explode(' ', trim($rental->nama))[0] }}</span>
+                                    · {{ $rental->waktu_mulai->format('d M H:i') }} – {{ $rental->waktu_selesai->format('d M H:i') }}
+                                </p>
                             </div>
-                            <p class="text-[11px] text-muted-foreground mt-0.5 truncate">
-                                {{ $rental->nama }} · s/d {{ $rental->waktu_selesai->format('d M H:i') }}
-                            </p>
-                        </button>
-                        @if(in_array(auth()->user()->role, ['admin', 'staff']))
-                            <button type="button" wire:click="openDendaModal({{ $rental->id }})"
-                                class="h-8 px-3 rounded-lg text-[11px] font-medium shrink-0 transition cursor-pointer {{ $isOverdue ? 'bg-rose-500 text-white hover:opacity-90' : 'bg-card border border-border text-foreground hover:bg-muted' }}">
-                                Kembali
-                            </button>
-                        @endif
+
+                            <div class="flex items-center gap-3 shrink-0">
+                                <!-- Live Countdown -->
+                                <div class="text-right pr-3 border-r border-border"
+                                     x-data="{
+                                        timeLeft: '',
+                                        endTime: {{ $rental->waktu_selesai->timestamp }},
+                                        isOverdue: {{ $isOverdue ? 'true' : 'false' }},
+                                        update() {
+                                            const now = Math.floor(Date.now() / 1000);
+                                            const diff = this.isOverdue ? (now - this.endTime) : (this.endTime - now);
+                                            if (diff <= 0 && !this.isOverdue) { this.timeLeft = 'DONE'; return; }
+                                            const d = Math.floor(diff / 86400);
+                                            const h = Math.floor((diff % 86400) / 3600);
+                                            const m = Math.floor((diff % 3600) / 60);
+                                            let parts = [];
+                                            if (d > 0) parts.push(`${d}h`);
+                                            if (h > 0) parts.push(`${h}j`);
+                                            if (m > 0 || parts.length === 0) parts.push(`${m}m`);
+                                            this.timeLeft = parts.join(' ');
+                                        }
+                                     }"
+                                     x-init="update(); setInterval(() => update(), 60000)">
+                                    <p class="text-[10px] text-muted-foreground leading-none">{{ $isOverdue ? 'Telat' : 'Sisa' }}</p>
+                                    <p x-text="timeLeft" class="text-xs font-semibold tabular-nums mt-0.5 {{ $isOverdue ? 'text-rose-500' : 'text-emerald-500' }}"></p>
+                                </div>
+
+                                <div class="w-7 h-7 rounded-lg bg-muted/60 flex items-center justify-center text-muted-foreground transition-transform duration-200"
+                                     :class="expanded ? 'rotate-180 text-primary' : ''">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Accordion Body (Full Info) -->
+                        <div x-show="expanded" x-collapse x-cloak class="border-t border-border bg-muted/20 p-4 space-y-4 text-xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <!-- Data Penyewa -->
+                                <div class="space-y-2.5">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="font-semibold text-foreground truncate">{{ $rental->nama }}</p>
+                                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                                <a href="https://wa.me/{{ \App\Helpers\CustomerHelper::formatWa($rental->no_wa) }}" target="_blank"
+                                                   class="text-[11px] font-medium text-emerald-500 hover:underline">{{ $rental->no_wa }}</a>
+                                                @if($rental->sosial_media)
+                                                    <span class="text-[11px] text-sky-500 truncate">{{ '@' . ltrim($rental->sosial_media, '@') }}</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ $isOverdue ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500' }}">
+                                            {{ $isOverdue ? 'Overdue' : 'Rent' }}
+                                        </span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2 pt-1">
+                                        <div>
+                                            <p class="text-[10px] text-muted-foreground">Booking Code</p>
+                                            <button type="button" x-data="{ copied: false }"
+                                                @click="navigator.clipboard.writeText('{{ $rental->booking_code }}'); copied = true; setTimeout(() => copied = false, 1500)"
+                                                class="mt-0.5 px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[10px] font-semibold cursor-pointer">
+                                                <span x-text="copied ? 'Tersalin' : '{{ $rental->booking_code }}'"></span>
+                                            </button>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] text-muted-foreground">WhatsApp (salin)</p>
+                                            <button type="button" x-data="{ copied: false }"
+                                                @click="navigator.clipboard.writeText('{{ $rental->no_wa }}'); copied = true; setTimeout(() => copied = false, 1500)"
+                                                class="mt-0.5 text-[11px] font-medium text-foreground hover:text-primary cursor-pointer">
+                                                <span x-text="copied ? 'Tersalin!' : '{{ $rental->no_wa }}'"></span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-[10px] text-muted-foreground">Alamat Lengkap</p>
+                                        <p class="text-[11px] text-foreground mt-0.5 leading-snug">{{ $rental->alamat ?: '-' }}</p>
+                                    </div>
+                                </div>
+
+                                <!-- Jadwal & Biaya -->
+                                <div class="space-y-3">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                            <p class="text-[10px] text-muted-foreground">Mulai</p>
+                                            <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_mulai->translatedFormat('d M, H:i') }}</p>
+                                            <p class="text-[10px] text-sky-500">{{ $rental->waktu_mulai->translatedFormat('l') }}</p>
+                                        </div>
+                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                            <p class="text-[10px] text-muted-foreground">Selesai</p>
+                                            <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_selesai->translatedFormat('d M, H:i') }}</p>
+                                            <p class="text-[10px] text-emerald-500">{{ $rental->waktu_selesai->translatedFormat('l') }}</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-2.5 rounded-lg bg-card border border-border space-y-1 text-[11px]">
+                                        <div class="flex justify-between">
+                                            <span class="text-muted-foreground">Harga Sewa</span>
+                                            <span class="font-medium tabular-nums">Rp {{ number_format($rental->subtotal_harga, 0, ',', '.') }}</span>
+                                        </div>
+                                        @if($rental->potongan_diskon > 0)
+                                            <div class="flex justify-between text-rose-500">
+                                                <span>Diskon</span>
+                                                <span class="tabular-nums">-Rp {{ number_format($rental->potongan_diskon, 0, ',', '.') }}</span>
+                                            </div>
+                                        @endif
+                                        @if($rental->kode_unik_pembayaran > 0)
+                                            <div class="flex justify-between">
+                                                <span class="text-muted-foreground">Kode Unik</span>
+                                                <span class="tabular-nums">+{{ $rental->kode_unik_pembayaran }}</span>
+                                            </div>
+                                        @endif
+                                        <div class="flex justify-between pt-1.5 mt-1 border-t border-border font-semibold text-foreground">
+                                            <span>Grand Total</span>
+                                            <span class="text-primary tabular-nums">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
+                                <button type="button" wire:click="selectRental({{ $rental->id }})"
+                                    class="h-8 px-3 rounded-lg border border-border bg-card text-[11px] font-medium text-foreground hover:bg-muted transition cursor-pointer">
+                                    Detail
+                                </button>
+                                @if(in_array(auth()->user()->role, ['admin', 'staff']))
+                                    <button type="button" wire:click="finishWithoutDenda({{ $rental->id }})" wire:confirm="Selesaikan sewa tanpa denda?"
+                                        class="h-8 px-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium hover:bg-emerald-500 hover:text-white transition cursor-pointer">
+                                        Selesai (Tanpa Denda)
+                                    </button>
+                                    <button type="button" wire:click="openDendaModal({{ $rental->id }})"
+                                        class="h-8 px-3 rounded-lg text-[11px] font-medium transition cursor-pointer {{ $isOverdue ? 'bg-rose-500 text-white hover:opacity-90' : 'bg-primary text-primary-foreground hover:opacity-90' }}">
+                                        Validasi Kembali
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 @empty
-                    <div class="py-10 text-center text-xs text-muted-foreground">Tidak ada unit yang sedang disewa.</div>
+                    <div class="lvn-card py-10 text-center text-xs text-muted-foreground">Tidak ada unit yang sedang disewa.</div>
                 @endforelse
             </div>
         </section>
 
-        <!-- Reservasi Mendatang -->
+        <!-- 2. Reservasi Mendatang & Pending -->
         <section class="space-y-2">
             <div class="flex items-center justify-between px-1">
                 <span class="text-xs font-medium text-muted-foreground">Reservasi Mendatang & Pending</span>
-                <span class="text-xs text-muted-foreground tabular-nums">{{ $upcomingRentals->count() }} trx</span>
+                <span class="text-[11px] text-muted-foreground tabular-nums">{{ $upcomingRentals->count() }} trx</span>
             </div>
-            <div class="lvn-card divide-y divide-border overflow-hidden">
+
+            <div class="space-y-2">
                 @forelse($upcomingRentals as $rental)
-                    <div class="p-3.5 flex items-center justify-between gap-3 hover:bg-muted/30 transition">
-                        <button type="button" wire:click="selectRental({{ $rental->id }})" class="min-w-0 flex-1 text-left cursor-pointer">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="text-xs font-semibold text-foreground truncate">{{ $rental->units->pluck('seri')->join(', ') ?: 'Unit' }}</span>
-                                @if($rental->status === 'paid')
-                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/15 text-sky-500 shrink-0">Paid</span>
-                                @else
-                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-500 shrink-0">
-                                        {{ $rental->status === 'pending_confirmation' ? 'Verifikasi' : 'Pending' }}
-                                    </span>
-                                @endif
+                    <div x-data="{ expanded: false }" class="lvn-card overflow-hidden">
+                        <!-- Accordion Header -->
+                        <div @click="expanded = !expanded"
+                             class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/30 transition">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    @foreach($rental->units as $u)
+                                        <span class="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground">#{{ str_pad($u->id, 3, '0', STR_PAD_LEFT) }}</span>
+                                    @endforeach
+                                    <span class="text-xs font-semibold text-foreground truncate">{{ $rental->units->pluck('seri')->join(', ') ?: 'Unit' }}</span>
+                                    @if($rental->status === 'paid')
+                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/15 text-sky-500">Paid</span>
+                                    @else
+                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-500">
+                                            {{ $rental->status === 'pending_confirmation' ? 'Verifikasi' : 'Pending' }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <p class="text-[11px] text-muted-foreground mt-1 truncate">
+                                    <span class="font-medium text-foreground">{{ explode(' ', trim($rental->nama))[0] }}</span>
+                                    · {{ $rental->waktu_mulai->format('d M H:i') }} – {{ $rental->waktu_selesai->format('d M H:i') }}
+                                </p>
                             </div>
-                            <p class="text-[11px] text-muted-foreground mt-0.5 truncate">
-                                {{ $rental->nama }} · mulai {{ $rental->waktu_mulai->format('d M H:i') }}
-                            </p>
-                        </button>
-                        @if(in_array(auth()->user()->role, ['admin', 'staff']))
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                @if($rental->status === 'paid')
-                                    <button type="button" wire:click="handover({{ $rental->id }})" wire:confirm="Validasi ambil unit?"
-                                        class="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-[11px] font-medium hover:opacity-90 transition cursor-pointer">
-                                        Serahkan
-                                    </button>
-                                @else
-                                    <button type="button" wire:click="markAsPaid({{ $rental->id }})" wire:confirm="Validasi pembayaran lunas?"
-                                        class="h-8 px-3 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:opacity-90 transition cursor-pointer">
-                                        Lunas
-                                    </button>
-                                @endif
-                                <button type="button" wire:click="cancel({{ $rental->id }})" wire:confirm="Batalkan pesanan ini?"
-                                    class="h-8 px-2.5 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 text-[11px] font-medium transition cursor-pointer">
-                                    Batal
+
+                            <div class="flex items-center gap-3 shrink-0">
+                                <!-- Countdown to Start -->
+                                <div class="text-right pr-3 border-r border-border"
+                                     x-data="{
+                                        timeleft: '',
+                                        startTime: {{ $rental->waktu_mulai->timestamp }},
+                                        update() {
+                                            const now = Math.floor(Date.now() / 1000);
+                                            const diff = this.startTime - now;
+                                            if (diff <= 0) { this.timeleft = 'Siap Ambil'; return; }
+                                            const d = Math.floor(diff / 86400);
+                                            const h = Math.floor((diff % 86400) / 3600);
+                                            const m = Math.floor((diff % 3600) / 60);
+                                            let parts = [];
+                                            if (d > 0) parts.push(`${d}h`);
+                                            if (h > 0) parts.push(`${h}j`);
+                                            if (m > 0 || parts.length === 0) parts.push(`${m}m`);
+                                            this.timeleft = parts.join(' ');
+                                        }
+                                     }"
+                                     x-init="update(); setInterval(() => update(), 60000)">
+                                    <p class="text-[10px] text-muted-foreground leading-none">Mulai</p>
+                                    <p x-text="timeleft" class="text-xs font-semibold tabular-nums mt-0.5 text-amber-500"></p>
+                                </div>
+
+                                <div class="w-7 h-7 rounded-lg bg-muted/60 flex items-center justify-center text-muted-foreground transition-transform duration-200"
+                                     :class="expanded ? 'rotate-180 text-primary' : ''">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Accordion Body (Full Info) -->
+                        <div x-show="expanded" x-collapse x-cloak class="border-t border-border bg-muted/20 p-4 space-y-4 text-xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="space-y-2.5">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="font-semibold text-foreground truncate">{{ $rental->nama }}</p>
+                                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                                <a href="https://wa.me/{{ \App\Helpers\CustomerHelper::formatWa($rental->no_wa) }}" target="_blank"
+                                                   class="text-[11px] font-medium text-emerald-500 hover:underline">{{ $rental->no_wa }}</a>
+                                                @if($rental->sosial_media)
+                                                    <span class="text-[11px] text-sky-500 truncate">{{ '@' . ltrim($rental->sosial_media, '@') }}</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ $rental->status === 'paid' ? 'bg-sky-500/15 text-sky-500' : 'bg-amber-500/15 text-amber-500' }}">
+                                            {{ $rental->status === 'paid' ? 'Paid' : ($rental->status === 'pending_confirmation' ? 'Verifikasi' : 'Pending') }}
+                                        </span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2 pt-1">
+                                        <div>
+                                            <p class="text-[10px] text-muted-foreground">Booking Code</p>
+                                            <button type="button" x-data="{ copied: false }"
+                                                @click="navigator.clipboard.writeText('{{ $rental->booking_code }}'); copied = true; setTimeout(() => copied = false, 1500)"
+                                                class="mt-0.5 px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[10px] font-semibold cursor-pointer">
+                                                <span x-text="copied ? 'Tersalin' : '{{ $rental->booking_code }}'"></span>
+                                            </button>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] text-muted-foreground">WhatsApp (salin)</p>
+                                            <button type="button" x-data="{ copied: false }"
+                                                @click="navigator.clipboard.writeText('{{ $rental->no_wa }}'); copied = true; setTimeout(() => copied = false, 1500)"
+                                                class="mt-0.5 text-[11px] font-medium text-foreground hover:text-primary cursor-pointer">
+                                                <span x-text="copied ? 'Tersalin!' : '{{ $rental->no_wa }}'"></span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-[10px] text-muted-foreground">Alamat Lengkap</p>
+                                        <p class="text-[11px] text-foreground mt-0.5 leading-snug">{{ $rental->alamat ?: '-' }}</p>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                            <p class="text-[10px] text-muted-foreground">Mulai</p>
+                                            <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_mulai->translatedFormat('d M, H:i') }}</p>
+                                            <p class="text-[10px] text-sky-500">{{ $rental->waktu_mulai->translatedFormat('l') }}</p>
+                                        </div>
+                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                            <p class="text-[10px] text-muted-foreground">Selesai</p>
+                                            <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_selesai->translatedFormat('d M, H:i') }}</p>
+                                            <p class="text-[10px] text-emerald-500">{{ $rental->waktu_selesai->translatedFormat('l') }}</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-2.5 rounded-lg bg-card border border-border space-y-1 text-[11px]">
+                                        <div class="flex justify-between">
+                                            <span class="text-muted-foreground">Harga Sewa</span>
+                                            <span class="font-medium tabular-nums">Rp {{ number_format($rental->subtotal_harga, 0, ',', '.') }}</span>
+                                        </div>
+                                        @if($rental->potongan_diskon > 0)
+                                            <div class="flex justify-between text-rose-500">
+                                                <span>Diskon</span>
+                                                <span class="tabular-nums">-Rp {{ number_format($rental->potongan_diskon, 0, ',', '.') }}</span>
+                                            </div>
+                                        @endif
+                                        @if($rental->kode_unik_pembayaran > 0)
+                                            <div class="flex justify-between">
+                                                <span class="text-muted-foreground">Kode Unik</span>
+                                                <span class="tabular-nums">+{{ $rental->kode_unik_pembayaran }}</span>
+                                            </div>
+                                        @endif
+                                        <div class="flex justify-between pt-1.5 mt-1 border-t border-border font-semibold text-foreground">
+                                            <span>Grand Total</span>
+                                            <span class="text-primary tabular-nums">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
+                                <button type="button" wire:click="selectRental({{ $rental->id }})"
+                                    class="h-8 px-3 rounded-lg border border-border bg-card text-[11px] font-medium text-foreground hover:bg-muted transition cursor-pointer">
+                                    Detail
                                 </button>
+                                @if(in_array(auth()->user()->role, ['admin', 'staff']))
+                                    @if($rental->status === 'paid')
+                                        <button type="button" wire:click="handover({{ $rental->id }})" wire:confirm="Validasi ambil unit?"
+                                            class="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-[11px] font-medium hover:opacity-90 transition cursor-pointer">
+                                            Validasi Ambil
+                                        </button>
+                                    @else
+                                        <button type="button" wire:click="markAsPaid({{ $rental->id }})" wire:confirm="Yakin validasi pembayaran?"
+                                            class="h-8 px-3 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:opacity-90 transition cursor-pointer">
+                                            {{ $rental->status === 'pending_confirmation' ? 'Validasi Lunas' : 'Validasi Bayar' }}
+                                        </button>
+                                    @endif
+                                    <button type="button" wire:click="cancel({{ $rental->id }})" wire:confirm="Batalkan pesanan ini?"
+                                        class="h-8 px-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-[11px] font-medium hover:bg-rose-500 hover:text-white transition cursor-pointer">
+                                        Batal
+                                    </button>
+                                @endif
                             </div>
-                        @endif
+                        </div>
                     </div>
                 @empty
-                    <div class="py-10 text-center text-xs text-muted-foreground">Tidak ada reservasi mendatang.</div>
+                    <div class="lvn-card py-10 text-center text-xs text-muted-foreground">Tidak ada reservasi mendatang.</div>
                 @endforelse
             </div>
         </section>
