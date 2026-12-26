@@ -58,10 +58,26 @@
         $customerLtv = \App\Helpers\CustomerHelper::getLtv($customerSession['no_wa']);
         $customerTier = \App\Helpers\CustomerHelper::getTier($customerLtv);
     }
-    $cityName = \App\Models\Setting::getVal('city_name', 'Purwokerto');
+    $cityName = \App\Services\SeoService::cityName();
+    $seoSeriesCatalog = \App\Services\SeoService::unitSeriesCatalog();
+    $seoRating = \App\Services\SeoService::ratingSummary();
+    $homeTitle = "Sewa iPhone {$cityName} & Rental HP Terpercaya — Rent Space {$cityName}";
+    $homeDescription = "Tempat sewa iPhone {$cityName} & rental HP harian/mingguan terpercaya. Cek stok real-time, harga mulai Rp 80.000/24 jam, QRIS Dinamis & bisa COD sekitar UNSOED, UMP, Alun-Alun, dan Banyumas.";
+    $homeJsonLd = \App\Services\SeoService::encodeGraph([
+        \App\Services\SeoService::localBusinessSchema($seoRating),
+        \App\Services\SeoService::websiteSchema(),
+        \App\Services\SeoService::catalogItemListSchema($seoSeriesCatalog, "Katalog Sewa iPhone & Rental HP {$cityName}"),
+    ]);
 @endphp
 
-@component('layouts.app', ['title' => config('app.name', 'RENT SPACE') . ($cityName ? ' ' . strtoupper($cityName) : '')])
+@component('layouts.app', [
+    'title' => $homeTitle,
+    'metaTitle' => $homeTitle,
+    'metaDescription' => $homeDescription,
+    'metaKeywords' => "sewa iphone {$cityName}, rental hp {$cityName}, rental iphone {$cityName}, sewa hp {$cityName}, sewa iphone dekat unsoed, sewa iphone banyumas, rent space {$cityName}",
+    'canonical' => \App\Services\SeoService::canonical('/'),
+    'jsonLd' => $homeJsonLd,
+])
     {{-- Hero Section & Showcase Carousel --}}
     @include('front.home.hero', [
         'greeting' => $greeting,
@@ -94,5 +110,8 @@
 
         {{-- Catalog & Pricing List --}}
         @include('front.home.catalog')
+
+        {{-- Store Location Map (Leaflet Satellite) --}}
+        @include('front.home.location')
     </div>
 @endcomponent

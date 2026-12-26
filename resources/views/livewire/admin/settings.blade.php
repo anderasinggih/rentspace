@@ -778,10 +778,28 @@
                                 class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium mb-1">Alamat Offline Toko (tampil di Footer Web
+                            <label class="block text-sm font-medium mb-1">Alamat Offline Toko (tampil di Footer &amp; Lokasi Web
                                 Publik)</label>
                             <textarea wire:model="admin_address" rows="2"
                                 class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-sm font-medium mb-1">Link Google Maps Toko</label>
+                                <input type="url" wire:model="admin_maps_url" placeholder="https://maps.google.com/?q=-7.4244,109.2302"
+                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                                <p class="text-[11px] text-muted-foreground mt-1">Koordinat otomatis terisi dari link Google Maps panjang. Jika pakai short link (<code>maps.app.goo.gl</code>), isi Latitude &amp; Longitude manual di bawah.</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Latitude Peta</label>
+                                <input type="text" wire:model="admin_map_lat" placeholder="-7.4244"
+                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Longitude Peta</label>
+                                <input type="text" wire:model="admin_map_lng" placeholder="109.2302"
+                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                            </div>
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">Metode Pembayaran Aktif <span

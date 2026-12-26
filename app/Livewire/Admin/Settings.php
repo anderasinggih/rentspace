@@ -50,7 +50,7 @@ class Settings extends Component
     public $affiliate_bank_name = '', $affiliate_bank_account_number = '', $affiliate_bank_account_name = '';
 
     public $home_title = '', $home_description = '', $city_name = '', $late_tolerance_minutes = 60;
-    public $admin_wa = '', $admin_address = '', $terms_conditions = '';
+    public $admin_wa = '', $admin_address = '', $admin_maps_url = '', $admin_map_lat = '', $admin_map_lng = '', $terms_conditions = '';
     public $payment_methods = [
         'qris' => true, 
         'manual_qris' => false,
@@ -172,6 +172,9 @@ class Settings extends Component
         $this->late_tolerance_minutes = \App\Models\Setting::getVal('late_tolerance_minutes', 60);
         $this->admin_wa = \App\Models\Setting::getVal('admin_wa', '6281234567890');
         $this->admin_address = \App\Models\Setting::getVal('admin_address', 'Jl. Jend. Sudirman, Purwokerto');
+        $this->admin_maps_url = \App\Models\Setting::getVal('admin_maps_url', '');
+        $this->admin_map_lat = \App\Models\Setting::getVal('admin_map_lat', (string) \App\Services\SeoService::GEO_LAT);
+        $this->admin_map_lng = \App\Models\Setting::getVal('admin_map_lng', (string) \App\Services\SeoService::GEO_LNG);
         $defaultTerms = "1. Penyewa wajib menjaga iPhone yang disewa dan bertanggung jawab atas kerusakan atau kehilangan selama masa sewa.\n2. Pembayaran dilakukan di awal sebelum unit diserahkan, sesuai total tagihan yang tertera.\n3. Keterlambatan pengembalian melewati batas toleransi waktu akan dikenakan denda yang ditentukan oleh pengelola.\n4. Pengelola berhak menolak penyewaan apabila dokumen identitas (NIK/KTP) tidak valid atau tidak sesuai.\n5. Pemesanan yang sudah terkonfirmasi tidak dapat dibatalkan secara sepihak oleh penyewa.";
         $this->terms_conditions = \App\Models\Setting::getVal('terms_conditions', $defaultTerms);
         $defaultPayments = json_encode([
@@ -465,7 +468,30 @@ class Settings extends Component
         \App\Models\Setting::updateOrCreate(['key' => 'city_name'], ['value' => trim($this->city_name ?: 'Purwokerto')]);
         \App\Models\Setting::updateOrCreate(['key' => 'late_tolerance_minutes'], ['value' => $this->late_tolerance_minutes]);
         \App\Models\Setting::updateOrCreate(['key' => 'admin_wa'], ['value' => $this->admin_wa]);
+        $mapsUrl = trim((string) $this->admin_maps_url);
+        $lat = trim((string) $this->admin_map_lat);
+        $lng = trim((string) $this->admin_map_lng);
+
+        // Ekstrak koordinat otomatis jika admin menempelkan link Google Maps panjang
+        if ($mapsUrl !== '') {
+            if (preg_match('/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/', $mapsUrl, $m)) {
+                $lat = $m[1];
+                $lng = $m[2];
+            } elseif (preg_match('/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/', $mapsUrl, $m)) {
+                $lat = $m[1];
+                $lng = $m[2];
+            } elseif (preg_match('/[?&](?:q|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/', $mapsUrl, $m)) {
+                $lat = $m[1];
+                $lng = $m[2];
+            }
+            $this->admin_map_lat = $lat;
+            $this->admin_map_lng = $lng;
+        }
+
         \App\Models\Setting::updateOrCreate(['key' => 'admin_address'], ['value' => $this->admin_address]);
+        \App\Models\Setting::updateOrCreate(['key' => 'admin_maps_url'], ['value' => $mapsUrl]);
+        \App\Models\Setting::updateOrCreate(['key' => 'admin_map_lat'], ['value' => $lat !== '' ? $lat : (string) \App\Services\SeoService::GEO_LAT]);
+        \App\Models\Setting::updateOrCreate(['key' => 'admin_map_lng'], ['value' => $lng !== '' ? $lng : (string) \App\Services\SeoService::GEO_LNG]);
         \App\Models\Setting::updateOrCreate(['key' => 'terms_conditions'], ['value' => $this->terms_conditions]);
         \App\Models\Setting::updateOrCreate(['key' => 'min_payout'], ['value' => $this->min_payout]);
         \App\Models\Setting::updateOrCreate(['key' => 'payment_methods'], ['value' => json_encode($this->payment_methods)]);
