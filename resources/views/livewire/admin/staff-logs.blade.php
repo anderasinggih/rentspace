@@ -1,4 +1,4 @@
-<div class="max-w-4xl mx-auto px-2 sm:px-4 py-2 sm:py-3">
+<div>
     <!-- Top Bar: Category Pills & Refresh -->
     <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-1 mb-3">
         <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
@@ -50,8 +50,8 @@
         </button>
     </div>
 
-    <!-- Search & Advanced Filters -->
-    <div x-data="{ showAdvanced: false }" class="rounded-2xl border border-border/80 bg-card p-3 sm:p-4 mb-4 shadow-xs transition-all">
+    <!-- Search & Advanced Filters (flat hairline bar, no heavy card box) -->
+    <div x-data="{ showAdvanced: false }" class="pb-3 mb-4 border-b border-border">
         <div class="flex flex-col sm:flex-row items-center gap-2">
             <div class="relative flex-1 w-full">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -111,70 +111,53 @@
         </div>
     </div>
 
-    <!-- Timeline Activity Feed -->
-    <div class="space-y-3">
+    <!-- Timeline Activity Feed (single clean container with divide-y) -->
+    <div class="lvn-card divide-y divide-border overflow-hidden">
         @forelse($logs as $log)
             <article wire:key="log-post-{{ $log->id }}"
                 wire:click="openDetail({{ $log->id }})"
-                class="group bg-card rounded-2xl border border-border/70 p-4 sm:p-5 shadow-xs hover:border-primary/40 hover:shadow-md transition-all duration-200 cursor-pointer relative overflow-hidden">
-                
-                <!-- Card Header -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                class="group px-4 py-3.5 hover:bg-muted/30 transition-colors cursor-pointer">
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="flex items-center gap-3 min-w-0">
-                        <!-- Avatar Inisial -->
-                        <div class="h-10 w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 font-bold text-xs text-primary group-hover:scale-105 transition-transform">
+                        <div class="h-8 w-8 rounded-full bg-primary/15 flex items-center justify-center shrink-0 font-semibold text-[11px] text-primary">
                             {{ strtoupper(substr($log->formatted_actor, 0, 2)) }}
                         </div>
 
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-sm font-bold text-foreground leading-tight">{{ $log->formatted_actor }}</span>
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-foreground/5 text-muted-foreground uppercase tracking-tight">{{ $log->formatted_role }}</span>
+                                <span class="text-xs font-semibold text-foreground leading-tight">{{ $log->formatted_actor }}</span>
+                                <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{{ $log->formatted_role }}</span>
                             </div>
-                            <p class="text-[11px] text-muted-foreground/80 font-medium leading-none mt-1">
-                                {{ $log->created_at->diffForHumans() }} • <span class="text-[10px] opacity-75">{{ $log->created_at->translatedFormat('d F Y, H:i') }} WIB</span>
+                            <p class="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                {{ $log->created_at->diffForHumans() }} · {{ $log->created_at->translatedFormat('d M Y, H:i') }} WIB
                             </p>
                         </div>
                     </div>
 
-                    <!-- Category Badge Tag -->
-                    <div class="self-start sm:self-auto pl-[52px] sm:pl-0 shrink-0">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $log->action_badge['class'] }}">
+                    <div class="self-start sm:self-auto pl-11 sm:pl-0 shrink-0">
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium border {{ $log->action_badge['class'] }}">
                             <span class="h-1.5 w-1.5 rounded-full bg-current opacity-80"></span>
                             <span>{{ $log->action_badge['label'] }}</span>
                         </span>
                     </div>
                 </div>
 
-                <!-- Card Content (Narasi Manusiawi & Jelas) -->
-                <div class="mt-2 text-xs sm:text-sm text-foreground leading-relaxed pl-0 sm:pl-[52px]">
-                    <p class="font-medium text-foreground">
+                <div class="mt-1.5 pl-11 flex items-center justify-between gap-3">
+                    <p class="text-xs text-foreground leading-relaxed">
                         {{ $log->human_description }}
                     </p>
-                </div>
-
-                <!-- Card Footer -->
-                <div class="mt-2.5 pt-2 border-t border-border/40 flex items-center justify-between text-[11px] text-muted-foreground pl-0 sm:pl-[52px]">
-                    <span class="text-[10px] text-muted-foreground/60">{{ $log->created_at->translatedFormat('d F Y, H:i') }} WIB</span>
-                    @if($log->has_changes)
-                        <span class="text-primary font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform text-xs">
-                            <span>Lihat Rincian Perubahan</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                        </span>
-                    @else
-                        <span class="text-[10px] text-muted-foreground/50">Tercatat di sistem</span>
+                    @if($log->has_changes || $log->target instanceof \App\Models\Rental)
+                        <span class="text-primary text-[11px] font-medium shrink-0 hidden sm:inline">Detail ›</span>
                     @endif
                 </div>
             </article>
         @empty
-            <div class="rounded-2xl border border-dashed border-border bg-card p-12 text-center">
-                <div class="mx-auto h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                </div>
-                <h3 class="text-sm font-bold text-foreground">Tidak Ada Catatan Aktivitas</h3>
-                <p class="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Belum ada aktivitas yang sesuai dengan filter pencarian Anda saat ini.</p>
-                <button wire:click="resetFilters" class="mt-4 px-4 py-2 rounded-full text-xs font-semibold bg-foreground/5 hover:bg-foreground/10 text-foreground transition-all">
-                    Kembalikan Semua Filter
+            <div class="p-10 text-center">
+                <h3 class="text-sm font-semibold text-foreground">Tidak Ada Catatan Aktivitas</h3>
+                <p class="text-xs text-muted-foreground mt-1">Belum ada aktivitas yang sesuai dengan filter saat ini.</p>
+                <button wire:click="resetFilters" class="mt-3 px-4 py-1.5 rounded-lg text-xs font-medium bg-muted text-foreground hover:opacity-80 transition cursor-pointer">
+                    Reset Filter
                 </button>
             </div>
         @endforelse
