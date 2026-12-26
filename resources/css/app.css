@@ -108,7 +108,18 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: 'Helvetica Neue', Helvetica, -apple-system, BlinkMacSystemFont, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+  }
+
+  /* Native iOS / macOS dropdown picker */
+  select {
+    -webkit-appearance: menulist;
+    appearance: auto;
   }
 }
 

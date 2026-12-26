@@ -181,27 +181,6 @@ class Monitoring extends Component
         $this->closeDendaModal();
     }
 
-    public function finishWithoutDenda($id): void
-    {
-        if (!in_array(auth()->user()->role, ['admin', 'staff'])) {
-            return;
-        }
-
-        $rental = Rental::findOrFail($id);
-        if ($rental->status === 'renting') {
-            $rental->update([
-                'status' => 'completed',
-                'denda' => 0,
-                'denda_payment_method' => null,
-                'completed_at' => now(),
-            ]);
-            app(TransactionService::class)->awardAffiliateCommission($rental);
-            $label = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
-            $this->logActivity('complete_rental', $rental, "Menyelesaikan sewa {$label} tanpa denda via Monitoring");
-            session()->flash('message', 'Pengembalian unit selesai.');
-        }
-    }
-
     public function render()
     {
         $rangeStart = Carbon::parse($this->startDate)->startOfDay();

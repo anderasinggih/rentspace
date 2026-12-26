@@ -44,12 +44,9 @@
         }
     </style>
 
-    <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
-        <div>
-            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Dashboard</h1>
-            <p class="text-xs text-muted-foreground mt-0.5">Ringkasan operasional & performa · {{ $dateRangeLabel }}</p>
-        </div>
+    <!-- Compact Period Filter Bar (fullscreen, no redundant page title) -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <span class="text-xs font-medium text-muted-foreground">{{ $dateRangeLabel }}</span>
 
         <!-- Period Filter -->
         <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-muted border border-border overflow-x-auto no-scrollbar max-w-full">

@@ -38,13 +38,7 @@
         </div>
     @endif
 
-    <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div>
-            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Monitoring</h1>
-            <p class="text-xs text-muted-foreground mt-0.5">Timeline unit aktif · {{ $rangeLabel }}</p>
-        </div>
-    </div>
+    <!-- Fullscreen top: removed page heading for cleaner native iOS feel -->
 
     <!-- Flat KPI Strip (no container box) -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 pb-4 border-b border-border">
@@ -66,8 +60,8 @@
         </div>
     </div>
 
-    <!-- Timeline Controls (hidden on portrait mobile) -->
-    <div class="monitoring-timeline-only lvn-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+    <!-- Timeline Controls (hidden on portrait mobile, flat without extra card box) -->
+    <div class="monitoring-timeline-only flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex items-center gap-1">
                 <button wire:click="shiftRange(-1)" type="button"

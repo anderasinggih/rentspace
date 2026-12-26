@@ -237,7 +237,7 @@
          x-transition:leave-end="opacity-0 translate-y-2 scale-95"
          x-cloak
          class="md:hidden fixed left-3 right-3 max-w-[366px] mx-auto z-40 apple-floating-glass rounded-2xl border border-border shadow-xl overflow-hidden"
-         style="bottom: calc(64px + env(safe-area-inset-bottom, 0px));">
+         style="bottom: calc(56px + env(safe-area-inset-bottom, 0px));">
 
         <div class="flex justify-center pt-2 pb-1">
             <div class="w-8 h-1 rounded-full bg-foreground/20"></div>
@@ -320,38 +320,38 @@
     <!-- MOBILE FLOATING BOTTOM DOCK (< md, LVN Cloud Style)        -->
     <!-- ========================================================== -->
     <div class="md:hidden fixed inset-x-0 bottom-0 z-50 px-3 pointer-events-none"
-         style="padding-bottom: max(4px, env(safe-area-inset-bottom, 0px));">
+         style="padding-bottom: env(safe-area-inset-bottom, 0px); margin-bottom: -6px;">
         <nav aria-label="Mobile Navigation"
-             class="pointer-events-auto mx-auto max-w-[366px] h-[60px] p-[5px] rounded-full apple-floating-glass grid grid-cols-5 items-center select-none">
+             class="pointer-events-auto mx-auto max-w-[366px] h-[56px] p-[4px] rounded-full apple-floating-glass grid grid-cols-5 items-center select-none">
             <a href="{{ route('admin.dashboard') }}" wire:navigate
-               class="flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.dashboard') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19.5" height="19.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.dashboard') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                <span class="text-[10.5px] leading-none tracking-tight">Home</span>
+               class="flex flex-col items-center justify-center gap-0.5 h-[48px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.dashboard') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.dashboard') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span class="text-[10px] leading-none tracking-tight">Home</span>
             </a>
 
             <a href="{{ route('admin.monitoring') }}" wire:navigate
-               class="flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.monitoring') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19.5" height="19.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.monitoring') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.48 12H2"/></svg>
-                <span class="text-[10.5px] leading-none tracking-tight">Monitor</span>
+               class="flex flex-col items-center justify-center gap-0.5 h-[48px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.monitoring') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.monitoring') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.48 12H2"/></svg>
+                <span class="text-[10px] leading-none tracking-tight">Monitor</span>
             </a>
 
             <a href="{{ route('admin.transactions') }}" wire:navigate
-               class="flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.transactions') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19.5" height="19.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.transactions') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
-                <span class="text-[10.5px] leading-none tracking-tight">Transaksi</span>
+               class="flex flex-col items-center justify-center gap-0.5 h-[48px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.transactions') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.transactions') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                <span class="text-[10px] leading-none tracking-tight">Transaksi</span>
             </a>
 
             <a href="{{ route('admin.staff-logs') }}" wire:navigate
-               class="flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.staff-logs') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19.5" height="19.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.staff-logs') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
-                <span class="text-[10.5px] leading-none tracking-tight">Activity</span>
+               class="flex flex-col items-center justify-center gap-0.5 h-[48px] rounded-full transition-all duration-150 {{ request()->routeIs('admin.staff-logs') ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium' }}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('admin.staff-logs') ? '2.1' : '1.85' }}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+                <span class="text-[10px] leading-none tracking-tight">Activity</span>
             </a>
 
             <button @click="adminMenuOpen = !adminMenuOpen" type="button"
-               class="flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-full transition-all duration-150"
+               class="flex flex-col items-center justify-center gap-0.5 h-[48px] rounded-full transition-all duration-150"
                :class="adminMenuOpen ? 'bg-foreground/[0.08] dark:bg-white/[0.14] text-primary font-semibold' : 'text-muted-foreground font-medium'">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19.5" height="19.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="adminMenuOpen ? 2.1 : 1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
-                <span class="text-[10.5px] leading-none tracking-tight">More</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="adminMenuOpen ? 2.1 : 1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+                <span class="text-[10px] leading-none tracking-tight">More</span>
             </button>
         </nav>
     </div>
