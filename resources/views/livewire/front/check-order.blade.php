@@ -34,37 +34,49 @@
             </p>
         </div> -->
         <div class="text-center mb-2">
-            <h2 class="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">Dashboard Anda</h2>
-            <p class="mt-4 text-sm text-muted-foreground">Kelola pesanan dan pengaturan akun Anda di sini.</p>
+            <h1 class="text-[21px] sm:text-[34px] font-black tracking-tight text-foreground leading-tight">Cek Pesanan</h1>
+            <p class="mt-2 text-[13px] sm:text-[16px] text-muted-foreground">Masukkan nomor WhatsApp Anda, tanpa perlu login.</p>
         </div>
 
+        <!-- Form Cek Pesanan (Nomor HP saja) -->
+        <form wire:submit="search" class="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <input type="tel" wire:model="no_wa" inputmode="numeric" placeholder="Contoh: 081234567890"
+                    class="flex-1 h-12 rounded-xl border border-input bg-background px-4 text-[16px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shadow-xs">
+                <button type="submit" wire:loading.attr="disabled"
+                    class="h-12 px-7 rounded-xl bg-primary text-primary-foreground text-[16px] font-bold hover:bg-primary/90 active:scale-[0.98] transition-all shadow-md shadow-primary/20 shrink-0">
+                    <span wire:loading.remove wire:target="search">Cari Pesanan</span>
+                    <span wire:loading wire:target="search">Mencari...</span>
+                </button>
+            </div>
+            @error('no_wa')
+                <p class="text-[13px] text-red-600 dark:text-red-400 font-medium">{{ $message }}</p>
+            @enderror
+            @if($orders !== null)
+                <div class="flex items-center justify-between text-[13px] text-muted-foreground pt-1">
+                    <span>Menampilkan pesanan untuk <strong class="text-foreground">{{ $no_wa }}</strong></span>
+                    <button type="button" wire:click="clearSearch" class="text-primary font-semibold hover:underline">Ganti Nomor</button>
+                </div>
+            @endif
+        </form>
+
+        @if($orders !== null)
         <!-- Tab Switcher (Segmented Control) -->
         <div class="mb-6">
             <div class="flex bg-muted/60 p-1 rounded-2xl border border-border shadow-inner gap-1 w-full relative">
                 <button wire:click="$set('currentTab', 'pesanan')"
-                    class="flex-1 flex justify-center items-center gap-2 px-4 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all {{ $currentTab === 'pesanan' ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground hover:bg-background/50' }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-                        class="sm:w-[16px] sm:h-[16px]">
-                        <rect width="20" height="14" x="2" y="5" rx="2" />
-                        <line x1="2" x2="22" y1="10" y2="10" />
-                    </svg>
+                    class="flex-1 flex justify-center items-center gap-2 px-4 sm:px-6 py-2 rounded-xl text-[13px] font-bold transition-all {{ $currentTab === 'pesanan' ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground hover:bg-background/50' }}">
                     Pesanan
                 </button>
                 <button wire:click="$set('currentTab', 'profil')"
-                    class="flex-1 flex justify-center items-center gap-2 px-4 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all {{ $currentTab === 'profil' ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground hover:bg-background/50' }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-                        class="sm:w-[16px] sm:h-[16px]">
-                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                        <circle cx="12" cy="7" r="4" />
-                    </svg>
-                    Info Sesi
+                    class="flex-1 flex justify-center items-center gap-2 px-4 sm:px-6 py-2 rounded-xl text-[13px] font-bold transition-all {{ $currentTab === 'profil' ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground hover:bg-background/50' }}">
+                    Ringkasan
                 </button>
             </div>
         </div>
+        @endif
 
-        @if($currentTab === 'pesanan')
+        @if($orders !== null && $currentTab === 'pesanan')
             <div class="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
                 @if ($orders !== null)
                     {{-- Compact Summary Stats --}}
@@ -387,7 +399,7 @@
                         @endforelse
                     </div>
                 @endif
-        @elseif($currentTab === 'profil')
+        @elseif($orders !== null && $currentTab === 'profil')
                 <div class="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
                     @php 
                         $firstOrder = $orders ? $orders->first() : null;
