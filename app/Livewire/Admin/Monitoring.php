@@ -15,8 +15,8 @@ class Monitoring extends Component
 {
     use \App\Traits\LogsStaffActivity;
 
-    public int $calendarMonth;
-    public int $calendarYear;
+    public string $startDate;
+    public int $daysCount = 14; // 7, 14, or 30
     public $filterCategoryId = '';
     public $search = '';
     public $selectedRentalId = null;
@@ -32,30 +32,23 @@ class Monitoring extends Component
 
     public function mount(): void
     {
-        $now = Carbon::now();
-        $this->calendarMonth = (int) $now->month;
-        $this->calendarYear = (int) $now->year;
+        $this->startDate = Carbon::today()->format('Y-m-d');
     }
 
-    public function previousMonth(): void
+    public function setDaysCount(int $days): void
     {
-        $d = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->subMonth();
-        $this->calendarMonth = (int) $d->month;
-        $this->calendarYear = (int) $d->year;
+        $this->daysCount = in_array($days, [7, 14, 30], true) ? $days : 14;
     }
 
-    public function nextMonth(): void
+    public function shiftRange(int $direction): void
     {
-        $d = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->addMonth();
-        $this->calendarMonth = (int) $d->month;
-        $this->calendarYear = (int) $d->year;
+        $step = $this->daysCount * $direction;
+        $this->startDate = Carbon::parse($this->startDate)->addDays($step)->format('Y-m-d');
     }
 
     public function goToday(): void
     {
-        $now = Carbon::now();
-        $this->calendarMonth = (int) $now->month;
-        $this->calendarYear = (int) $now->year;
+        $this->startDate = Carbon::today()->format('Y-m-d');
     }
 
     public function selectRental($id): void
@@ -211,85 +204,92 @@ class Monitoring extends Component
 
     public function render()
     {
-        $monthStart = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->startOfDay();
-        $monthEnd = $monthStart->copy()->endOfMonth()->endOfDay();
-        $gridStart = $monthStart->copy()->startOfWeek(Carbon::SUNDAY);
-        $gridEnd = $monthEnd->copy()->endOfWeek(Carbon::SATURDAY);
+        $rangeStart = Carbon::parse($this->startDate)->startOfDay();
+        $rangeEnd = $rangeStart->copy()->addDays($this->daysCount - 1)->endOfDay();
+
+        $dates = [];
+        for ($i = 0; $i < $this->daysCount; $i++) {
+            $dates[] = $rangeStart->copy()->addDays($i);
+        }
 
         $search = trim((string) $this->search);
 
-        // Only active units appear in the monitoring timeline
+        // Strictly active units only for the horizontal box timeline
         $activeUnits = Unit::query()
             ->where('is_active', true)
-            ->with('category')
+            ->with([
+                'category',
+                'rentals' => function ($q) use ($rangeStart, $rangeEnd, $search) {
+                    $q->whereIn('status', ['pending', 'pending_confirmation', 'paid', 'renting', 'completed'])
+                        ->where('waktu_mulai', '<=', $rangeEnd)
+                        ->where('waktu_selesai', '>=', $rangeStart)
+                        ->when($search !== '', fn ($sq) => $sq->where(fn ($qq) => $qq
+                            ->where('nama', 'like', "%{$search}%")
+                            ->orWhere('booking_code', 'like', "%{$search}%")
+                            ->orWhere('no_wa', 'like', "%{$search}%")))
+                        ->orderBy('waktu_mulai');
+                },
+            ])
             ->when($this->filterCategoryId, fn ($q) => $q->where('category_id', $this->filterCategoryId))
-            ->when($search !== '', fn ($q) => $q->where('seri', 'like', "%{$search}%"))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(fn ($sq) => $sq
+                    ->where('seri', 'like', "%{$search}%")
+                    ->orWhereHas('rentals', fn ($rq) => $rq
+                        ->where('nama', 'like', "%{$search}%")
+                        ->orWhere('booking_code', 'like', "%{$search}%")
+                        ->orWhere('no_wa', 'like', "%{$search}%")));
+            })
             ->orderBy('category_id')
             ->orderBy('seri')
             ->get();
 
-        $activeUnitIdsFilter = Unit::where('is_active', true)
-            ->when($this->filterCategoryId, fn ($q) => $q->where('category_id', $this->filterCategoryId))
-            ->pluck('id');
+        // Pre-map each unit x day cell cleanly (clear, zero ambiguous overlap)
+        $timelineMatrix = [];
+        foreach ($activeUnits as $unit) {
+            $cells = [];
+            foreach ($dates as $day) {
+                $dayStart = $day->copy()->startOfDay();
+                $dayEnd = $day->copy()->endOfDay();
 
-        // Rentals overlapping the visible calendar grid, strictly for active units
-        $calendarRentals = Rental::query()
-            ->with(['units' => fn ($q) => $q->where('is_active', true)])
-            ->whereIn('status', ['pending', 'pending_confirmation', 'paid', 'renting', 'completed'])
-            ->where('waktu_mulai', '<=', $gridEnd)
-            ->where('waktu_selesai', '>=', $gridStart)
-            ->whereHas('units', fn ($q) => $q->whereIn('units.id', $activeUnitIdsFilter))
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(fn ($sq) => $sq
-                    ->where('nama', 'like', "%{$search}%")
-                    ->orWhere('booking_code', 'like', "%{$search}%")
-                    ->orWhere('no_wa', 'like', "%{$search}%")
-                    ->orWhereHas('units', fn ($uq) => $uq->where('seri', 'like', "%{$search}%")));
-            })
-            ->orderBy('waktu_mulai')
-            ->get();
+                $matches = $unit->rentals->filter(function ($r) use ($dayStart, $dayEnd) {
+                    return $r->waktu_mulai <= $dayEnd && $r->waktu_selesai >= $dayStart;
+                })->values();
 
-        // Build calendar weeks & map rentals into each day cell
-        $calendarDays = [];
-        $cursor = $gridStart->copy();
-        while ($cursor <= $gridEnd) {
-            $dayStart = $cursor->copy()->startOfDay();
-            $dayEnd = $cursor->copy()->endOfDay();
+                // Pick highest-priority rental to color the box clearly
+                $priority = [
+                    'renting' => 1,
+                    'paid' => 2,
+                    'pending_confirmation' => 3,
+                    'pending' => 4,
+                    'completed' => 5,
+                ];
+                $primary = $matches->sortBy(fn ($r) => $priority[$r->status] ?? 9)->first();
 
-            $events = $calendarRentals->filter(function ($r) use ($dayStart, $dayEnd) {
-                return $r->waktu_mulai <= $dayEnd && $r->waktu_selesai >= $dayStart;
-            })->values();
-
-            $calendarDays[] = [
-                'date' => $cursor->copy(),
-                'inMonth' => $cursor->month === $this->calendarMonth,
-                'isToday' => $cursor->isToday(),
-                'events' => $events,
-            ];
-
-            $cursor->addDay();
+                $cells[$day->format('Y-m-d')] = [
+                    'primary' => $primary,
+                    'extraCount' => max(0, $matches->count() - 1),
+                    'all' => $matches,
+                ];
+            }
+            $timelineMatrix[$unit->id] = $cells;
         }
 
-        // Operational lists (also active-unit friendly)
+        // Operational lists
         $activeRentals = Rental::with(['units' => fn ($q) => $q->withTrashed()])
             ->where('status', 'renting')
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(fn ($sq) => $sq
-                    ->where('nama', 'like', "%{$search}%")
-                    ->orWhere('no_wa', 'like', "%{$search}%")
-                    ->orWhereHas('units', fn ($uq) => $uq->where('seri', 'like', "%{$search}%")));
-            })
+            ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq
+                ->where('nama', 'like', "%{$search}%")
+                ->orWhere('no_wa', 'like', "%{$search}%")
+                ->orWhereHas('units', fn ($uq) => $uq->where('seri', 'like', "%{$search}%"))))
             ->orderBy('waktu_selesai')
             ->get();
 
         $upcomingRentals = Rental::with(['units' => fn ($q) => $q->withTrashed()])
             ->whereIn('status', ['paid', 'pending', 'pending_confirmation'])
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(fn ($sq) => $sq
-                    ->where('nama', 'like', "%{$search}%")
-                    ->orWhere('no_wa', 'like', "%{$search}%")
-                    ->orWhereHas('units', fn ($uq) => $uq->where('seri', 'like', "%{$search}%")));
-            })
+            ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq
+                ->where('nama', 'like', "%{$search}%")
+                ->orWhere('no_wa', 'like', "%{$search}%")
+                ->orWhereHas('units', fn ($uq) => $uq->where('seri', 'like', "%{$search}%"))))
             ->orderBy('waktu_mulai')
             ->get();
 
@@ -301,13 +301,25 @@ class Monitoring extends Component
             ->flatMap(fn ($r) => $r->units->pluck('id'))
             ->unique();
 
-        $availableUnits = $activeUnits->whereNotIn('id', $busyUnitIds)->values();
+        $availableUnits = Unit::where('is_active', true)
+            ->with('category')
+            ->when($this->filterCategoryId, fn ($q) => $q->where('category_id', $this->filterCategoryId))
+            ->whereNotIn('id', $busyUnitIds)
+            ->orderBy('category_id')
+            ->orderBy('seri')
+            ->get();
+
+        $totalActiveCount = Unit::where('is_active', true)
+            ->when($this->filterCategoryId, fn ($q) => $q->where('category_id', $this->filterCategoryId))
+            ->count();
 
         return view('livewire.admin.monitoring', [
-            'monthLabel' => $monthStart->locale('id')->translatedFormat('F Y'),
-            'calendarDays' => $calendarDays,
+            'rangeLabel' => $rangeStart->format('d M') . ' – ' . $rangeEnd->format('d M Y'),
+            'dates' => $dates,
             'activeUnits' => $activeUnits,
+            'timelineMatrix' => $timelineMatrix,
             'availableUnits' => $availableUnits,
+            'totalActiveCount' => $totalActiveCount,
             'activeRentals' => $activeRentals,
             'upcomingRentals' => $upcomingRentals,
             'categories' => Category::orderBy('name')->get(),

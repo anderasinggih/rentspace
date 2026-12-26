@@ -11,14 +11,12 @@
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
             <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Monitoring</h1>
-            <p class="text-xs text-muted-foreground mt-0.5">Kalender jadwal unit aktif & operasional sewa harian.</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Timeline kotak per unit aktif · {{ $rangeLabel }}</p>
         </div>
 
-        <div class="flex items-center gap-2">
-            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-muted border border-border">
-                <span class="px-3 py-1 text-xs font-medium rounded-lg bg-card text-foreground border border-border">Monitor</span>
-                <a href="{{ route('admin.radar') }}" class="px-3 py-1 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground transition">Radar</a>
-            </div>
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-muted border border-border w-fit">
+            <span class="px-3 py-1 text-xs font-medium rounded-lg bg-card text-foreground border border-border">Monitor</span>
+            <a href="{{ route('admin.radar') }}" class="px-3 py-1 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground transition">Radar</a>
         </div>
     </div>
 
@@ -38,33 +36,41 @@
         </div>
         <div class="lvn-card p-3.5">
             <p class="text-[11px] text-muted-foreground">Unit Aktif Tersedia</p>
-            <p class="text-xl font-semibold text-emerald-500 tabular-nums mt-1">{{ $availableUnits->count() }}<span class="text-xs font-normal text-muted-foreground"> / {{ $activeUnits->count() }}</span></p>
+            <p class="text-xl font-semibold text-emerald-500 tabular-nums mt-1">{{ $availableUnits->count() }}<span class="text-xs font-normal text-muted-foreground"> / {{ $totalActiveCount }}</span></p>
         </div>
     </div>
 
-    <!-- Calendar Controls -->
-    <div class="lvn-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2">
+    <!-- Timeline Controls -->
+    <div class="lvn-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex items-center gap-1">
-                <button wire:click="previousMonth" type="button"
-                    class="h-8 w-8 rounded-lg border border-border bg-background hover:bg-muted flex items-center justify-center text-foreground transition"
-                    title="Bulan Sebelumnya">
+                <button wire:click="shiftRange(-1)" type="button"
+                    class="h-8 w-8 rounded-lg border border-border bg-background hover:bg-muted flex items-center justify-center text-foreground transition cursor-pointer"
+                    title="Periode Sebelumnya">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                 </button>
                 <button wire:click="goToday" type="button"
-                    class="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-xs font-medium text-foreground transition">
+                    class="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-xs font-medium text-foreground transition cursor-pointer">
                     Hari Ini
                 </button>
-                <button wire:click="nextMonth" type="button"
-                    class="h-8 w-8 rounded-lg border border-border bg-background hover:bg-muted flex items-center justify-center text-foreground transition"
-                    title="Bulan Berikutnya">
+                <button wire:click="shiftRange(1)" type="button"
+                    class="h-8 w-8 rounded-lg border border-border bg-background hover:bg-muted flex items-center justify-center text-foreground transition cursor-pointer"
+                    title="Periode Berikutnya">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
             </div>
-            <h2 class="text-sm font-semibold text-foreground ml-1">{{ $monthLabel }}</h2>
+
+            <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted border border-border">
+                @foreach([7 => '7H', 14 => '14H', 30 => '30H'] as $d => $label)
+                    <button wire:click="setDaysCount({{ $d }})" type="button"
+                        class="px-2.5 h-7 rounded-md text-[11px] font-medium transition cursor-pointer {{ $daysCount === $d ? 'bg-card text-foreground border border-border' : 'text-muted-foreground hover:text-foreground' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
         </div>
 
-        <div class="flex items-center gap-2 flex-1 sm:flex-none">
+        <div class="flex items-center gap-2">
             <select wire:model.live="filterCategoryId"
                 class="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary">
                 <option value="">Semua Kategori</option>
@@ -78,71 +84,95 @@
         </div>
     </div>
 
-    <!-- Calendar Box Timeline -->
+    <!-- Horizontal Box Timeline (Rows = Active Units, Columns = Dates) -->
     <section class="space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-            <span class="text-xs font-medium text-muted-foreground">Kalender Jadwal (Unit Aktif)</span>
+            <span class="text-xs font-medium text-muted-foreground">Timeline Unit Aktif</span>
             <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Renting</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Paid</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Booking</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-zinc-400"></span>Selesai</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Telat</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Renting</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Paid</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Pending</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Telat</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-400"></span>Selesai</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-muted border border-border"></span>Kosong</span>
             </div>
         </div>
 
         <div class="lvn-card overflow-hidden">
             <div class="overflow-x-auto">
-                <div class="min-w-[680px]">
-                    <!-- Weekday Header -->
-                    <div class="grid grid-cols-7 border-b border-border bg-muted/40 text-center">
-                        @foreach(['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as $wd)
-                            <div class="py-2 text-[11px] font-medium text-muted-foreground">{{ $wd }}</div>
-                        @endforeach
-                    </div>
+                <table class="w-full border-collapse text-left">
+                    <thead>
+                        <tr class="border-b border-border bg-muted/30">
+                            <th class="sticky left-0 z-20 bg-card border-r border-border px-3 py-2.5 text-[11px] font-medium text-muted-foreground min-w-[160px] w-[160px]">
+                                Unit Aktif ({{ $activeUnits->count() }})
+                            </th>
+                            @foreach($dates as $day)
+                                <th class="px-1 py-2 text-center min-w-[68px] {{ $day->isToday() ? 'bg-primary/10' : ($day->isWeekend() ? 'bg-muted/40' : '') }}">
+                                    <div class="text-[10px] font-medium {{ $day->isToday() ? 'text-primary' : 'text-muted-foreground' }}">
+                                        {{ $day->locale('id')->translatedFormat('D') }}
+                                    </div>
+                                    <div class="text-[11px] font-semibold tabular-nums mt-0.5 {{ $day->isToday() ? 'text-primary' : 'text-foreground' }}">
+                                        {{ $day->format('d/m') }}
+                                    </div>
+                                </th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                        @forelse($activeUnits as $unit)
+                            <tr class="hover:bg-muted/20 transition-colors">
+                                <!-- Sticky Unit Label -->
+                                <td class="sticky left-0 z-10 bg-card border-r border-border px-3 py-2 align-middle">
+                                    <div class="text-xs font-semibold text-foreground truncate max-w-[140px]">{{ $unit->seri }}</div>
+                                    <div class="text-[10px] text-muted-foreground truncate">
+                                        #{{ str_pad($unit->id, 3, '0', STR_PAD_LEFT) }} · {{ $unit->category->name ?? 'Unit' }}
+                                    </div>
+                                </td>
 
-                    <!-- Calendar Day Boxes -->
-                    <div class="grid grid-cols-7 gap-px bg-border">
-                        @foreach($calendarDays as $cell)
-                            <div class="min-h-[104px] p-1.5 flex flex-col gap-1 {{ $cell['inMonth'] ? 'bg-card' : 'bg-muted/30' }}">
-                                <div class="flex items-center justify-between px-0.5 mb-0.5">
-                                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] tabular-nums {{ $cell['isToday'] ? 'bg-primary text-primary-foreground font-semibold' : ($cell['inMonth'] ? 'text-foreground font-medium' : 'text-muted-foreground/60') }}">
-                                        {{ $cell['date']->day }}
-                                    </span>
-                                    @if($cell['events']->count() > 0)
-                                        <span class="text-[10px] text-muted-foreground tabular-nums">{{ $cell['events']->count() }}</span>
-                                    @endif
-                                </div>
-
-                                @foreach($cell['events']->take(3) as $ev)
+                                <!-- Day Boxes -->
+                                @foreach($dates as $day)
                                     @php
-                                        $isLateEv = $ev->status === 'renting' && $ev->waktu_selesai->isPast();
-                                        $pillClass = match (true) {
-                                            $isLateEv => 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
-                                            $ev->status === 'renting' => 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
-                                            $ev->status === 'paid' => 'bg-sky-500/15 text-sky-700 dark:text-sky-400',
-                                            in_array($ev->status, ['pending', 'pending_confirmation']) => 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
-                                            default => 'bg-muted text-muted-foreground',
-                                        };
-                                        $unitLabel = $ev->units->pluck('seri')->take(2)->implode(', ') ?: 'Unit';
+                                        $key = $day->format('Y-m-d');
+                                        $cell = $timelineMatrix[$unit->id][$key] ?? ['primary' => null, 'extraCount' => 0, 'all' => collect()];
+                                        $primary = $cell['primary'];
+                                        $extra = $cell['extraCount'];
                                     @endphp
-                                    <button type="button" wire:click="selectRental({{ $ev->id }})"
-                                        class="w-full text-left px-1.5 py-1 rounded-md text-[10px] leading-tight truncate font-medium transition hover:opacity-80 cursor-pointer {{ $pillClass }}"
-                                        title="{{ $ev->nama }} · {{ $unitLabel }} ({{ $ev->waktu_mulai->format('d/m H:i') }} - {{ $ev->waktu_selesai->format('d/m H:i') }})">
-                                        {{ $unitLabel }} · {{ explode(' ', trim($ev->nama))[0] }}
-                                    </button>
+                                    <td class="p-1 align-middle {{ $day->isToday() ? 'bg-primary/[0.04]' : ($day->isWeekend() ? 'bg-muted/20' : '') }}">
+                                        @if($primary)
+                                            @php
+                                                $isLate = $primary->status === 'renting' && $primary->waktu_selesai->isPast();
+                                                $boxClass = match (true) {
+                                                    $isLate => 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400',
+                                                    $primary->status === 'renting' => 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-400',
+                                                    $primary->status === 'paid' => 'bg-sky-500/15 border-sky-500/35 text-sky-700 dark:text-sky-400',
+                                                    in_array($primary->status, ['pending', 'pending_confirmation']) => 'bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-400',
+                                                    default => 'bg-muted border-border text-muted-foreground',
+                                                };
+                                                $firstName = explode(' ', trim($primary->nama))[0];
+                                            @endphp
+                                            <button type="button" wire:click="selectRental({{ $primary->id }})"
+                                                title="{{ $primary->nama }} ({{ $primary->status }}) · {{ $primary->waktu_mulai->format('d/m H:i') }} – {{ $primary->waktu_selesai->format('d/m H:i') }}"
+                                                class="w-full h-11 rounded-lg border px-1.5 flex flex-col items-center justify-center leading-tight transition hover:opacity-80 cursor-pointer {{ $boxClass }}">
+                                                <span class="text-[10px] font-semibold truncate max-w-full">{{ $firstName }}</span>
+                                                <span class="text-[9px] opacity-80 tabular-nums mt-0.5">
+                                                    {{ $primary->waktu_mulai->format('H:i') }}{{ $extra > 0 ? ' +' . $extra : '' }}
+                                                </span>
+                                            </button>
+                                        @else
+                                            <div class="w-full h-11 rounded-lg border border-transparent bg-muted/25"></div>
+                                        @endif
+                                    </td>
                                 @endforeach
-
-                                @if($cell['events']->count() > 3)
-                                    <button type="button" wire:click="selectRental({{ $cell['events'][3]->id }})"
-                                        class="text-[10px] text-primary font-medium px-1 text-left hover:underline cursor-pointer">
-                                        +{{ $cell['events']->count() - 3 }} lainnya
-                                    </button>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="{{ count($dates) + 1 }}" class="py-10 text-center text-xs text-muted-foreground">
+                                    Tidak ada unit aktif yang sesuai filter.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
     </section>
