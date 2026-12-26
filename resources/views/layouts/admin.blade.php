@@ -115,7 +115,7 @@
     </script>
 </head>
 
-<body class="bg-background lvn-accent-surface min-h-screen text-foreground antialiased font-sans flex flex-col md:flex-row">
+<body class="bg-background lvn-accent-surface min-h-screen text-foreground antialiased font-sans flex flex-col">
 
     <livewire:admin.admin-navbar />
     <livewire:admin.command-palette />
@@ -240,7 +240,7 @@
     </script>
 
     <!-- Main Content with Dynamic Island / Notch safe area padding on mobile -->
-    <main class="flex-1 min-w-0 w-full max-w-[1440px] mx-auto pb-24 md:pb-10 px-4 sm:px-6 lg:px-8"
+    <main class="flex-1 min-w-0 w-full max-w-7xl mx-auto pb-24 px-4 sm:px-6 lg:px-8"
           style="padding-top: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));">
         {{ $slot }}
     </main>
@@ -299,7 +299,6 @@
         }
     </script>
 
-    <x-pwa-install-prompt />
     @livewireScripts
 </body>
 </html>
