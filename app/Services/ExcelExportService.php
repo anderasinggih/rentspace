@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Helpers\CustomerHelper;
 use App\Models\Rental;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -112,13 +113,23 @@ class ExcelExportService
             ->setTitle('Breakdown Transaksi Rent Space');
         $spreadsheet->getDefaultStyle()->getFont()->setName('Helvetica')->setSize(10);
 
-        // Sheet 1: Ringkasan & KPI Breakdown (+ Chart)
+        // Sheet 1: Ringkasan & KPI Breakdown (+ 2 Charts)
         $summarySheet = $spreadsheet->getActiveSheet();
         $summarySheet->setTitle('Report & KPI');
         $title = 'BREAKDOWN TRANSAKSI' . (trim($search) !== '' ? ' (' . trim($search) . ')' : '');
         $this->buildReportSheet($summarySheet, $title, $start, $end, $rentals, 0, 0, false);
 
-        // Sheet 2: Detail Transaksi
+        // Sheet 2: Performa Unit (+ Bar Chart)
+        $unitSheet = $spreadsheet->createSheet();
+        $unitSheet->setTitle('Performa Unit');
+        $this->buildUnitPerformanceSheet($unitSheet, $rentals);
+
+        // Sheet 3: Rekap & Profiling Pelanggan (+ 2 Charts)
+        $customerSheet = $spreadsheet->createSheet();
+        $customerSheet->setTitle('Rekap Pelanggan');
+        $this->buildCustomerRecapSheet($customerSheet, $rentals);
+
+        // Sheet 4: Detail Transaksi
         $trxSheet = $spreadsheet->createSheet();
         $trxSheet->setTitle('Detail Transaksi');
         $this->fillTransactionsSheet($trxSheet, $rentals, 1);
@@ -458,41 +469,141 @@ class ExcelExportService
 
     private function buildCustomerRecapSheet(Worksheet $sheet, Collection $rentals): void
     {
-        $sheet->mergeCells('A1:J1');
-        $sheet->setCellValue('A1', 'REKAP PELANGGAN DALAM PERIODE');
-        $sheet->getStyle('A1:J1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle('A1:J1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
+        $sheet->mergeCells('A1:T1');
+        $sheet->setCellValue('A1', 'REKAP & PROFILING PELANGGAN');
+        $sheet->getStyle('A1:T1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:T1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
         $sheet->getRowDimension(1)->setRowHeight(26);
         $sheet->getStyle('A1')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setIndent(1);
 
-        $headerRow = 3;
-        $headers = ['NO', 'NAMA PELANGGAN', 'NO. WHATSAPP', 'EMAIL', 'JUMLAH SEWA', 'TOTAL JAM', 'TOTAL BELANJA (RP)', 'TOTAL DENDA (RP)', 'RATA-RATA BELANJA (RP)', 'TRANSAKSI TERAKHIR'];
-        $sheet->fromArray($headers, null, "A{$headerRow}");
-        $this->styleHeaderRow($sheet, "A{$headerRow}:J{$headerRow}");
-        $sheet->freezePane('A4');
-
         $grouped = $rentals->groupBy(fn ($r) => $this->normalizeCustomerKey($r))
             ->map(function (Collection $group) {
-                $latest = $group->sortByDesc('paid_at')->first();
+                $sortedAsc = $group->sortBy('paid_at');
+                $first = $sortedAsc->first();
+                $latest = $sortedAsc->last();
+
                 $totalSpent = (float) $group->sum('grand_total');
+                $totalDiscount = (float) $group->sum('potongan_diskon');
                 $totalDenda = (float) $group->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0));
-                $totalHours = (float) $group->sum(fn ($r) => ($r->waktu_mulai && $r->waktu_selesai) ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai))) : 0);
+                $lateCount = $group->filter(fn ($r) => (float) ($r->denda ?? 0) > 0)->count();
+                $totalHours = (float) $group->sum(fn ($r) => ($r->waktu_mulai && $r->waktu_selesai)
+                    ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
+                    : 0);
                 $cnt = $group->count();
+
+                // Favorite unit series
+                $unitCounts = [];
+                foreach ($group as $r) {
+                    foreach ($r->units as $u) {
+                        $label = trim((string) $u->seri);
+                        if ($label !== '') {
+                            $unitCounts[$label] = ($unitCounts[$label] ?? 0) + 1;
+                        }
+                    }
+                }
+                arsort($unitCounts);
+                $favUnit = !empty($unitCounts) ? (string) array_key_first($unitCounts) : '-';
+
+                // Favorite payment method
+                $methodCounts = $group->map(fn ($r) => $this->normalizeMethodLabel($r->metode_pembayaran))->countBy()->sortDesc();
+                $favMethod = $methodCounts->keys()->first() ?? 'QRIS';
+
+                // Customer segment for profiling
+                $segment = ($cnt >= 5 || $totalSpent >= 2000000)
+                    ? 'VIP'
+                    : ($cnt >= 2 ? 'Loyal' : 'Baru');
+
+                $tierLabel = CustomerHelper::getTier($totalSpent)->label ?? 'Member';
 
                 return [
                     'nama' => $latest->nama ?? '-',
                     'no_wa' => (string) ($latest->no_wa ?? '-'),
                     'email' => $latest->email ?: '-',
+                    'sosmed' => $latest->sosial_media ?: '-',
+                    'alamat' => $latest->alamat ?: '-',
+                    'segment' => $segment,
+                    'tier' => $tierLabel,
+                    'fav_unit' => $favUnit,
+                    'fav_method' => $favMethod,
                     'count' => $cnt,
                     'hours' => $totalHours,
+                    'avg_hours' => $cnt > 0 ? $totalHours / $cnt : 0,
                     'spent' => $totalSpent,
+                    'avg_spent' => $cnt > 0 ? $totalSpent / $cnt : 0,
+                    'discount' => $totalDiscount,
                     'denda' => $totalDenda,
-                    'avg' => $cnt > 0 ? $totalSpent / $cnt : 0,
-                    'last_at' => $latest->paid_at ? $latest->paid_at->format('d/m/Y H:i') : '-',
+                    'late_profile' => $lateCount > 0 ? "Pernah Telat ({$lateCount}x)" : 'Tepat Waktu',
+                    'first_at' => $first && $first->paid_at ? $first->paid_at->format('d/m/Y') : '-',
+                    'last_at' => $latest && $latest->paid_at ? $latest->paid_at->format('d/m/Y') : '-',
                 ];
             })
             ->sortByDesc('spent')
             ->values();
+
+        // ===== RINGKASAN SEGMEN PROFILING (TOP MINI TABLE) =====
+        $segSectionRow = 3;
+        $this->styleSectionTitle($sheet, "A{$segSectionRow}:E{$segSectionRow}", 'RINGKASAN SEGMEN PROFILING');
+        $segHeaderRow = 4;
+        $this->styleHeaderRow($sheet, "A{$segHeaderRow}:E{$segHeaderRow}");
+        $sheet->fromArray(['Segmen', 'Jumlah Pelanggan', 'Total Transaksi', 'Total Belanja (Rp)', 'Share Revenue (%)'], null, "A{$segHeaderRow}");
+
+        $totalAllSpent = (float) $grouped->sum('spent');
+        $segOrder = ['VIP', 'Loyal', 'Baru'];
+        $segDataStart = 5;
+        $rSeg = $segDataStart;
+        foreach ($segOrder as $segName) {
+            $sub = $grouped->where('segment', $segName);
+            $segSpent = (float) $sub->sum('spent');
+            $share = $totalAllSpent > 0 ? ($segSpent / $totalAllSpent) : 0;
+            $sheet->fromArray([
+                $segName,
+                $sub->count(),
+                (int) $sub->sum('count'),
+                round($segSpent),
+                $share,
+            ], null, "A{$rSeg}");
+            $sheet->getStyle("D{$rSeg}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("E{$rSeg}")->getNumberFormat()->setFormatCode(self::PERCENT_FORMAT);
+            $rSeg++;
+        }
+        $segDataEnd = $rSeg - 1;
+        $sheet->setCellValue("A{$rSeg}", 'TOTAL');
+        $sheet->setCellValue("B{$rSeg}", "=SUM(B{$segDataStart}:B{$segDataEnd})");
+        $sheet->setCellValue("C{$rSeg}", "=SUM(C{$segDataStart}:C{$segDataEnd})");
+        $sheet->setCellValue("D{$rSeg}", "=SUM(D{$segDataStart}:D{$segDataEnd})");
+        $sheet->setCellValue("E{$rSeg}", "=SUM(E{$segDataStart}:E{$segDataEnd})");
+        $sheet->getStyle("D{$rSeg}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+        $sheet->getStyle("E{$rSeg}")->getNumberFormat()->setFormatCode(self::PERCENT_FORMAT);
+        $this->styleTotalRow($sheet, "A{$rSeg}:E{$rSeg}");
+        $this->applyThinBorders($sheet, "A{$segHeaderRow}:E{$rSeg}");
+
+        // ===== TABEL PROFILING PELANGGAN LENGKAP (ROW 18+) =====
+        $headerRow = 18;
+        $headers = [
+            'NO',
+            'NAMA PELANGGAN',
+            'NO. WHATSAPP',
+            'EMAIL',
+            'SOSIAL MEDIA',
+            'ALAMAT / DOMISILI',
+            'SEGMEN',
+            'TIER LOYALTY',
+            'UNIT FAVORIT',
+            'METODE FAVORIT',
+            'JML SEWA',
+            'TOTAL JAM',
+            'AVG JAM',
+            'TOTAL BELANJA (RP)',
+            'AVG BELANJA (RP)',
+            'TOTAL DISKON (RP)',
+            'TOTAL DENDA (RP)',
+            'PROFIL KEDISIPLINAN',
+            'SEWA PERTAMA',
+            'SEWA TERAKHIR',
+        ];
+        $sheet->fromArray($headers, null, "A{$headerRow}");
+        $this->styleHeaderRow($sheet, "A{$headerRow}:T{$headerRow}");
+        $sheet->freezePane('A19');
 
         $dataStart = $headerRow + 1;
         $row = $dataStart;
@@ -502,17 +613,27 @@ class ExcelExportService
                 $c['nama'],
                 '',
                 $c['email'],
+                $c['sosmed'],
+                $c['alamat'],
+                $c['segment'],
+                $c['tier'],
+                $c['fav_unit'],
+                $c['fav_method'],
                 $c['count'],
                 round($c['hours'], 1),
+                round($c['avg_hours'], 1),
                 round($c['spent']),
+                round($c['avg_spent']),
+                round($c['discount']),
                 round($c['denda']),
-                round($c['avg']),
+                $c['late_profile'],
+                $c['first_at'],
                 $c['last_at'],
             ], null, "A{$row}");
             $sheet->setCellValueExplicit("C{$row}", $c['no_wa'], DataType::TYPE_STRING);
-            $sheet->getStyle("G{$row}:I{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("N{$row}:Q{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
             if ($idx % 2 === 1) {
-                $sheet->getStyle("A{$row}:J{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+                $sheet->getStyle("A{$row}:T{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
             }
             $row++;
         }
@@ -520,17 +641,48 @@ class ExcelExportService
 
         if ($dataEnd >= $dataStart) {
             $sheet->setCellValue("A{$row}", 'TOTAL');
-            $sheet->setCellValue("E{$row}", "=SUM(E{$dataStart}:E{$dataEnd})");
-            $sheet->setCellValue("F{$row}", "=SUM(F{$dataStart}:F{$dataEnd})");
-            $sheet->setCellValue("G{$row}", "=SUM(G{$dataStart}:G{$dataEnd})");
-            $sheet->setCellValue("H{$row}", "=SUM(H{$dataStart}:H{$dataEnd})");
-            $sheet->getStyle("G{$row}:H{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-            $this->styleTotalRow($sheet, "A{$row}:J{$row}");
-            $this->applyThinBorders($sheet, "A{$headerRow}:J{$row}");
-            $sheet->setAutoFilter("A{$headerRow}:J{$dataEnd}");
+            $sheet->setCellValue("K{$row}", "=SUM(K{$dataStart}:K{$dataEnd})");
+            $sheet->setCellValue("L{$row}", "=SUM(L{$dataStart}:L{$dataEnd})");
+            $sheet->setCellValue("N{$row}", "=SUM(N{$dataStart}:N{$dataEnd})");
+            $sheet->setCellValue("P{$row}", "=SUM(P{$dataStart}:P{$dataEnd})");
+            $sheet->setCellValue("Q{$row}", "=SUM(Q{$dataStart}:Q{$dataEnd})");
+            $sheet->getStyle("N{$row}:Q{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $this->styleTotalRow($sheet, "A{$row}:T{$row}");
+            $this->applyThinBorders($sheet, "A{$headerRow}:T{$row}");
+            $sheet->setAutoFilter("A{$headerRow}:T{$dataEnd}");
+
+            // ===== NATIVE CHARTS ON REKAP PELANGGAN SHEET =====
+            $sheetTitle = $this->quotedSheetTitle($sheet);
+
+            // Chart 1: Segmen Pelanggan (Pie Chart)
+            $segChart = $this->makePieChart(
+                'chart_customer_segments',
+                'Komposisi Segmen Pelanggan (Orang)',
+                "{$sheetTitle}!\$B\${$segHeaderRow}",
+                "{$sheetTitle}!\$A\${$segDataStart}:\$A\${$segDataEnd}",
+                "{$sheetTitle}!\$B\${$segDataStart}:\$B\${$segDataEnd}",
+                'G3',
+                'L16'
+            );
+            $sheet->addChart($segChart);
+
+            // Chart 2: Top 10 Pelanggan Berdasarkan Total Belanja (Horizontal Bar Chart)
+            $topEnd = min($dataEnd, $dataStart + 9);
+            $topCustChart = $this->makeColumnChart(
+                'chart_top_customers',
+                'Top 10 Pelanggan Berdasarkan Total Belanja (Rp)',
+                "{$sheetTitle}!\$N\${$headerRow}",
+                "{$sheetTitle}!\$B\${$dataStart}:\$B\${$topEnd}",
+                "{$sheetTitle}!\$N\${$dataStart}:\$N\${$topEnd}",
+                'M3',
+                'T16',
+                DataSeries::DIRECTION_BAR
+            );
+            $sheet->addChart($topCustChart);
         }
 
-        $this->autoSizeColumns($sheet, 'A', 'J');
+        $this->autoSizeColumns($sheet, 'A', 'T');
+        $sheet->getColumnDimension('F')->setWidth(28);
     }
 
     private function fillTransactionsSheet(Worksheet $sheet, Collection $rentals, int $headerRow): void
