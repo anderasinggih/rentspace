@@ -384,6 +384,25 @@
                                 placeholder="CONTOH: JL. RAYA NO. 123..."></textarea>
                             @error('alamat') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
+
+                        <!-- Tujuan Sewa (Opsional) -->
+                        <div class="sm:col-span-2">
+                            <label class="text-sm font-medium leading-none">
+                                Tujuan Sewa <span class="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                            </label>
+                            <div class="flex flex-wrap gap-1.5 mt-2 mb-2">
+                                @foreach(['Konser', 'Wisuda', 'Liburan', 'Konten / Vlog', 'Event / Nikahan', 'Kerja / Bisnis', 'Kebutuhan Harian'] as $presetTujuan)
+                                    <button type="button" wire:click="$set('tujuan_sewa', '{{ $presetTujuan }}')"
+                                        class="px-3 py-1 rounded-full text-[11px] font-semibold border transition-all {{ $tujuan_sewa === $presetTujuan ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-card text-muted-foreground border-border hover:border-primary/50 hover:text-foreground' }}">
+                                        {{ $presetTujuan }}
+                                    </button>
+                                @endforeach
+                            </div>
+                            <input type="text" wire:model="tujuan_sewa" maxlength="120"
+                                class="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                placeholder="Atau tulis tujuan sewa Anda, misal: Foto prewedding, dokumentasi acara...">
+                            @error('tujuan_sewa') <span class="text-xs text-red-500 block mt-1">{{ $message }}</span> @enderror
+                        </div>
                     </div>
                 </div>
 
@@ -394,13 +413,13 @@
                     <h2 class="text-xl font-bold tracking-tight mb-4 text-foreground">3. Pilih Promo <span
                             class="text-sm font-normal text-muted-foreground">(Opsional)</span></h2>
                     
-                    <!-- Promo & Referral Input -->
+                    <!-- Promo Input -->
                     <div class="mb-6">
-                        <label class="text-sm font-medium leading-none mb-2 block text-foreground">Punya Kode Promo atau Referral? <span class="text-xs text-muted-foreground">(Opsional)</span></label>
+                        <label class="text-sm font-medium leading-none mb-2 block text-foreground">Punya Kode Promo? <span class="text-xs text-muted-foreground">(Opsional)</span></label>
                         <div class="flex gap-2">
                             <input type="text" wire:model="promo_code_input" 
                                 class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring uppercase text-sm font-bold placeholder:font-normal placeholder:text-[11px] placeholder:tracking-normal"
-                                placeholder="MISAL: PROMO10 atau AN565">
+                                placeholder="MISAL: PROMO10">
                             <button type="button" wire:click="checkCode" 
                                 class="inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 text-sm font-bold shadow-sm transition-colors shrink-0">
                                 <span wire:loading.remove wire:target="checkCode">Apply</span>

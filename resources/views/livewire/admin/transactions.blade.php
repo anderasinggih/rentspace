@@ -611,6 +611,16 @@
                                         <span class="font-semibold text-foreground">{{ $inspectTrx->waktu_selesai->format("d M Y, H:i") }}</span>
                                     </div>
                                 </div>
+                                <div class="pt-2 border-t border-border/60 text-[11px]">
+                                    <span class="text-muted-foreground block text-[10px]">Tujuan Sewa:</span>
+                                    @if($inspectTrx->tujuan_sewa)
+                                        <span class="inline-flex items-center mt-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold text-[11px] border border-primary/20">
+                                            {{ $inspectTrx->tujuan_sewa }}
+                                        </span>
+                                    @else
+                                        <span class="text-muted-foreground italic text-[11px]">Tidak diisi</span>
+                                    @endif
+                                </div>
                             </div>
                         </div>
 

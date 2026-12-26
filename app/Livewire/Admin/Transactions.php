@@ -640,6 +640,7 @@ class Transactions extends Component
                 'nik' => $trx->nik,
                 'email' => $trx->email,
                 'alamat' => $trx->alamat,
+                'tujuan_sewa' => $trx->tujuan_sewa,
                 'sosial_media' => $trx->sosial_media,
                 'no_wa' => $trx->no_wa,
                 'waktu_mulai' => $currentEnd,

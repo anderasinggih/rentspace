@@ -12,7 +12,7 @@ use Livewire\Component;
 
 class BookingForm extends Component
 {
-    public $nik, $nama, $email, $alamat, $no_wa, $sosial_media;
+    public $nik, $nama, $email, $alamat, $no_wa, $sosial_media, $tujuan_sewa = '';
     public $waktu_mulai, $waktu_selesai;
     public $tanggal_mulai, $jam_mulai, $tanggal_selesai;
     public $admin_customer_search = '';
@@ -597,6 +597,7 @@ class BookingForm extends Component
             'email' => 'required|email',
             'no_wa' => 'required|numeric',
             'alamat' => 'required',
+            'tujuan_sewa' => 'nullable|string|max:120',
             'waktu_mulai' => 'required|date',
             'waktu_selesai' => 'required|date|after:waktu_mulai',
             'selected_unit_ids' => 'required|array|min:1',
@@ -637,6 +638,7 @@ class BookingForm extends Component
             'nama' => strtoupper($this->nama),
             'email' => strtolower($this->email),
             'alamat' => strtoupper($this->alamat),
+            'tujuan_sewa' => trim((string) $this->tujuan_sewa) !== '' ? trim((string) $this->tujuan_sewa) : null,
             'sosial_media' => $this->sosial_media,
             'no_wa' => $this->no_wa,
             'waktu_mulai' => $this->waktu_mulai,

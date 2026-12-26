@@ -213,9 +213,14 @@
                             @foreach($customerDetails as $rent)
                                 <div class="p-4 flex items-center justify-between hover:bg-muted/30 transition-colors">
                                     <div>
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex items-center gap-2 flex-wrap">
                                             <span class="font-bold text-sm">#{{ $rent->booking_code }}</span>
                                             <span class="text-[10px] text-muted-foreground">{{ $rent->created_at->format('d M Y, H:i') }}</span>
+                                            @if($rent->tujuan_sewa)
+                                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold border border-primary/20">
+                                                    {{ $rent->tujuan_sewa }}
+                                                </span>
+                                            @endif
                                             @if($rent->nama && $rent->nama !== $customerDetails->first()->nama)
                                                 <span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 font-semibold border border-amber-500/20" title="Atas nama order ini">
                                                     {{ $rent->nama }}
