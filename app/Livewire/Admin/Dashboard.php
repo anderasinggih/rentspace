@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Rental;
 use App\Services\DashboardAnalyticsService;
+use App\Services\ExcelExportService;
 use Carbon\Carbon;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -139,7 +140,7 @@ class Dashboard extends Component
         return view('livewire.admin.dashboard', $data)->layout('layouts.admin');
     }
 
-    public function exportMonthlyExcel(DashboardAnalyticsService $analytics)
+    public function exportMonthlyExcel(ExcelExportService $excel)
     {
         $month = max(1, min(12, (int) ($this->reportMonth ?? date('m'))));
         $year = (int) ($this->reportYear ?? date('Y'));
@@ -147,46 +148,46 @@ class Dashboard extends Component
         $end = $start->copy()->endOfMonth()->endOfDay();
 
         $title = 'REKAP BULANAN - ' . strtoupper($start->locale('id')->translatedFormat('F Y'));
-        $csv = $analytics->buildRecapCsv($title, $start, $end, false);
-        $filename = 'rekap_bulanan_' . $start->format('Y_m') . '.csv';
+        $binary = $excel->buildRecapXlsx($title, $start, $end, false);
+        $filename = 'rekap_bulanan_' . $start->format('Y_m') . '.xlsx';
 
-        return response()->streamDownload(function () use ($csv) {
-            echo $csv;
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
         }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 
-    public function exportYearlyExcel(DashboardAnalyticsService $analytics)
+    public function exportYearlyExcel(ExcelExportService $excel)
     {
         $year = (int) ($this->heatmapYear ?? date('Y'));
         $start = Carbon::create($year, 1, 1)->startOfDay();
         $end = Carbon::create($year, 12, 31)->endOfDay();
 
         $title = 'REKAP TAHUNAN - ' . $year;
-        $csv = $analytics->buildRecapCsv($title, $start, $end, true);
-        $filename = 'rekap_tahunan_' . $year . '.csv';
+        $binary = $excel->buildRecapXlsx($title, $start, $end, true);
+        $filename = 'rekap_tahunan_' . $year . '.xlsx';
 
-        return response()->streamDownload(function () use ($csv) {
-            echo $csv;
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
         }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 
-    public function exportBreakdownExcel(DashboardAnalyticsService $analytics)
+    public function exportBreakdownExcel(ExcelExportService $excel)
     {
-        $csv = $analytics->buildBreakdownCsv(
+        $binary = $excel->buildBreakdownXlsx(
             $this->startDate,
             $this->endDate,
             (string) $this->breakdownSearch
         );
-        $filename = 'breakdown_transaksi_' . $this->startDate . '_' . $this->endDate . '.csv';
+        $filename = 'breakdown_transaksi_' . $this->startDate . '_' . $this->endDate . '.xlsx';
 
-        return response()->streamDownload(function () use ($csv) {
-            echo $csv;
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
         }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 }

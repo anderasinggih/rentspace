@@ -556,7 +556,7 @@
     <div id="report-engine" class="admin-card rounded-xl overflow-hidden mb-5">
         <div class="px-4 sm:px-5 py-3.5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h3 class="text-xs font-semibold text-foreground">Export Rekap Excel (.CSV)</h3>
+                <h3 class="text-xs font-semibold text-foreground">Export Rekap Excel (.XLSX)</h3>
                 <p class="text-[11px] text-muted-foreground mt-0.5">Rekap lengkap bulanan & tahunan (ringkasan keuangan, metode bayar, dan seluruh transaksi terealisasi).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -615,7 +615,7 @@
                 <div>
                     <h4 class="text-xs font-semibold text-foreground">Format Excel / Numbers</h4>
                     <p class="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                        File `.csv` UTF-8 siap dibuka langsung di Microsoft Excel, Apple Numbers, atau Google Sheets.
+                        File `.xlsx` asli (multi-sheet, header rapi, format angka) siap dibuka di Excel, Numbers, atau Google Sheets.
                     </p>
                 </div>
             </div>
@@ -653,7 +653,7 @@
                         <polyline points="7 10 12 15 17 10" />
                         <line x1="12" x2="12" y1="15" y2="3" />
                     </svg>
-                    <span wire:loading.remove wire:target="exportBreakdownExcel">Export</span>
+                    <span wire:loading.remove wire:target="exportBreakdownExcel">Export .XLSX</span>
                     <span wire:loading wire:target="exportBreakdownExcel">...</span>
                 </button>
                 <div class="hidden sm:flex flex-col text-right shrink-0 pl-1">
