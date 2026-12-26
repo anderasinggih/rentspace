@@ -48,10 +48,6 @@
                         </a>
                     @endif
                 @endauth
-                <a href="{{ route('affiliate.login') }}" wire:navigate
-                    class="text-sm font-medium transition-colors {{ request()->routeIs('affiliate.*') ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground' }}">
-                    Affiliate
-                </a>
                 @php
                     $navCustomer = session('customer_session');
                     $navIsLoggedIn = $navCustomer && isset($navCustomer['expires_at']) && now()->timestamp < $navCustomer['expires_at'];
@@ -154,9 +150,6 @@
                 </a>
             @endif
         @endauth
-        <a href="{{ route('affiliate.login') }}" wire:navigate
-            class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all {{ request()->routeIs('affiliate.*') ? 'bg-black/5 dark:bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground' }}">
-            Affiliate Center</a>
         @php
             $mobileCustomer = session('customer_session');
             $mobileIsLoggedIn = $mobileCustomer && isset($mobileCustomer['expires_at']) && now()->timestamp < $mobileCustomer['expires_at'];

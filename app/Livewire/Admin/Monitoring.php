@@ -80,7 +80,6 @@ class Monitoring extends Component
         $rental = Rental::findOrFail($id);
         if (in_array($rental->status, ['pending', 'pending_confirmation'])) {
             $rental->update(['status' => 'paid', 'paid_at' => now()]);
-            app(TransactionService::class)->awardAffiliateCommission($rental);
             $label = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
             $this->logActivity('mark_as_paid', $rental, "Memvalidasi pembayaran transaksi {$label} via Monitoring");
             session()->flash('message', 'Pembayaran berhasil divalidasi.');
@@ -171,8 +170,7 @@ class Monitoring extends Component
                     'denda_payment_method' => $totalDenda > 0 ? $this->dendaMethod : null,
                     'completed_at' => now(),
                 ]);
-                app(TransactionService::class)->awardAffiliateCommission($rental);
-                $label = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
+                    $label = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
                 $this->logActivity('complete_rental', $rental, "Menyelesaikan sewa {$label} via Monitoring");
                 session()->flash('message', 'Pengembalian unit selesai.');
             }

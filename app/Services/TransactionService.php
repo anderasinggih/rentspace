@@ -5,9 +5,6 @@ namespace App\Services;
 use App\Helpers\MailHelper;
 use App\Mail\OrderCancelledNotification;
 use App\Mail\PaymentConfirmedNotification;
-use App\Models\AffiliateCommission;
-use App\Models\AffiliatePayout;
-use App\Models\AffiliatorProfile;
 use App\Models\Rental;
 use App\Models\Setting;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +23,7 @@ class TransactionService
         string $dateStart = '',
         string $dateEnd = ''
     ): Builder {
-        return Rental::with(['units', 'affiliator', 'commissions'])
+        return Rental::with(['units'])
             ->when($filterStatus === 'trashed', fn (Builder $q) => $q->onlyTrashed())
             ->when($search !== '', function (Builder $q) use ($search) {
                 $term = '%' . trim($search) . '%';
@@ -83,56 +80,6 @@ class TransactionService
         $safeDirection = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
         return [$safeField, $safeDirection];
-    }
-
-    /**
-     * Award affiliate commission (idempotent) and recalculate balance from non-deleted rentals.
-     */
-    public function awardAffiliateCommission(Rental $rental): void
-    {
-        if (!$rental->affiliator_id) {
-            return;
-        }
-
-        if (AffiliateCommission::where('rental_id', $rental->id)->exists()) {
-            return;
-        }
-
-        $profile = AffiliatorProfile::where('user_id', $rental->affiliator_id)->first();
-        if (!$profile || $profile->status !== 'approved') {
-            return;
-        }
-
-        $amount = $rental->subtotal_harga * ($profile->commission_rate / 100);
-
-        AffiliateCommission::create([
-            'affiliator_id' => $rental->affiliator_id,
-            'rental_id' => $rental->id,
-            'amount' => $amount,
-            'status' => 'earned',
-        ]);
-
-        $this->syncAffiliateBalance((int) $rental->affiliator_id);
-    }
-
-    /**
-     * Recalculate an affiliator's balance strictly from active (non-deleted) rentals.
-     */
-    public function syncAffiliateBalance(int $userId): void
-    {
-        $profile = AffiliatorProfile::where('user_id', $userId)->first();
-        if (!$profile) {
-            return;
-        }
-
-        $totalEarned = AffiliateCommission::where('affiliator_id', $userId)
-            ->whereHas('rental')
-            ->sum('amount');
-
-        $totalWithdrawn = AffiliatePayout::where('affiliator_id', $userId)->sum('amount');
-
-        $profile->balance = $totalEarned - $totalWithdrawn;
-        $profile->save();
     }
 
     /**

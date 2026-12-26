@@ -197,7 +197,6 @@ class Transactions extends Component
             $rentalLabel = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
             $this->logActivity('mark_as_paid', $rental, "Memvalidasi pembayaran transaksi {$rentalLabel}", $before, $after);
             
-            $this->calculateAffiliateCommission($rental);
 
             // Send Email Notification
             $this->sendEmailNotification($rental, 'paid');
@@ -378,8 +377,7 @@ class Transactions extends Component
                     'grand_total' => $newGrandTotal,
                 ];
 
-                $this->calculateAffiliateCommission($rental);
-                
+                    
                 $rentalLabel = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
                 $this->logActivity('complete_rental', $rental, "Menyelesaikan sewa {$rentalLabel} dengan total denda Rp" . number_format($this->dendaAmount + $this->dendaKerusakanAmount, 0, ',', '.'), $before, $after);
             }
@@ -400,7 +398,6 @@ class Transactions extends Component
                 'denda_payment_method' => null,
                 'completed_at' => now(),
             ]);
-            $this->calculateAffiliateCommission($rental);
             
             $rentalLabel = $rental->nama ? "{$rental->nama} ({$rental->booking_code})" : $rental->booking_code;
             $this->logActivity('complete_rental', $rental, "Menyelesaikan sewa {$rentalLabel} tanpa denda");
@@ -703,11 +700,6 @@ class Transactions extends Component
         $this->closeExtendModal();
     }
 
-    private function calculateAffiliateCommission($rental)
-    {
-        app(TransactionService::class)->awardAffiliateCommission($rental);
-    }
-
     public function deleteRow($id)
     {
         if (auth()->user()->role !== 'admin')
@@ -729,13 +721,8 @@ class Transactions extends Component
 
         // Use where()->delete() instead of findOrFail()->delete()
         // If it's already in trash, this will just call soft delete again (no effect)
-        $rental = Rental::find($id);
         Rental::where('id', $id)->delete();
 
-        if ($rental && $rental->affiliator_id) {
-            $this->syncAffiliateBalance($rental->affiliator_id);
-        }
-        
         session()->flash('message', 'Transaksi dipindahkan ke kotak sampah.');
     }
 
@@ -743,12 +730,7 @@ class Transactions extends Component
     {
         if (auth()->user()->role !== 'admin') return;
 
-        $rental = Rental::withTrashed()->find($id);
         Rental::withTrashed()->where('id', $id)->restore();
-
-        if ($rental && $rental->affiliator_id) {
-            $this->syncAffiliateBalance($rental->affiliator_id);
-        }
 
         session()->flash('message', 'Transaksi berhasil dikembalikan.');
     }
@@ -757,19 +739,9 @@ class Transactions extends Component
     {
         if (auth()->user()->role !== 'admin') return;
 
-        $rental = Rental::withTrashed()->find($id);
         Rental::withTrashed()->where('id', $id)->forceDelete();
 
-        if ($rental && $rental->affiliator_id) {
-            $this->syncAffiliateBalance($rental->affiliator_id);
-        }
-
         session()->flash('message', 'Transaksi telah dihapus permanen.');
-    }
-
-    private function syncAffiliateBalance($userId)
-    {
-        app(TransactionService::class)->syncAffiliateBalance((int) $userId);
     }
 
     public function openInspect($id)
@@ -779,7 +751,7 @@ class Transactions extends Component
             return;
         }
         $this->inspectTrxId = $id;
-        $this->inspectTrx = Rental::with(['units', 'affiliator.affiliateProfile', 'commissions'])->find($id);
+        $this->inspectTrx = Rental::with(['units'])->find($id);
     }
 
     public function closeInspect()
@@ -1178,7 +1150,7 @@ class Transactions extends Component
                     $trx->grand_total,
                     $trx->metode_pembayaran,
                     strtoupper($trx->status),
-                    $trx->affiliator->name ?? '-',
+                    '-',
                     $commission,
                     $netProfit,
                     $trx->completed_at ? $trx->completed_at->format('d/m/Y H:i') : '-',

@@ -307,40 +307,16 @@ class BookingForm extends Component
             });
         }
 
-        // 2. Pre-calculate values used inside filter to avoid per-item DB queries
-        $isAffiliateAuth = auth()->check() && auth()->user()->role === 'affiliator';
-        $isAffiliateWa = false;
-        if (!empty($this->no_wa)) {
-            $formattedWa = \App\Helpers\CustomerHelper::formatWa($this->no_wa);
-            // Cache this check for the current request
-            $isAffiliateWa = \App\Models\AffiliatorProfile::where(function($q) use ($formattedWa) {
-                $q->where('no_hp', $this->no_wa)
-                  ->orWhere('no_hp', $formattedWa);
-            })
-            ->where('status', 'approved')
-            ->exists();
-        }
-
-        $isEligibleForAffiliatePromos = $isAffiliateAuth || $isAffiliateWa;
-
         $rules = $this->all_pricing_rules;
 
-        // 3. Filter and Map
-        $this->available_promos = $rules->filter(function ($rule) use ($isEligibleForAffiliatePromos, $start) {
+        // Filter and Map
+        $this->available_promos = $rules->filter(function ($rule) use ($start) {
             // Filter by Date (Check against Rental Start Date, not current time)
             $startDateMatch = $rule->start_date === null || $rule->start_date <= $start->format('Y-m-d');
             $endDateMatch = $rule->end_date === null || $rule->end_date >= $start->format('Y-m-d');
             if (!$startDateMatch || !$endDateMatch) return false;
 
-            if ($rule->is_affiliate_only && !$isEligibleForAffiliatePromos) return false;
-            if ($rule->requires_referral && empty($this->referral_code)) return false;
-
-            if ($rule->affiliate_code) {
-                return $this->referral_code && strtoupper(trim($this->referral_code)) === strtoupper(trim($rule->affiliate_code));
-            }
-
             if ($rule->is_hidden) {
-                if ($rule->requires_referral || $rule->is_affiliate_only || $rule->affiliate_code) return true;
                 $codeMatch = $this->promo_code_input && strtoupper(trim($this->promo_code_input)) === strtoupper(trim($rule->kode_promo));
                 return $codeMatch || in_array($rule->id, $this->selected_promo_ids);
             }
@@ -436,20 +412,7 @@ class BookingForm extends Component
         $found = false;
         $message = '';
 
-        // 1. Check if it's a Referral Code
-        $affiliate = \App\Models\AffiliatorProfile::where('referral_code', $input)
-            ->where('status', 'approved')
-            ->first();
-
-        if ($affiliate) {
-            $this->referral_code = $input;
-            $this->loadAvailablePromos();
-            $this->calculatePrice();
-            $found = true;
-            $message = 'Kode Referral Aktif!';
-        }
-
-        // 2. Check if it's a Promo Code (Voucher)
+        // Check if it's a Promo Code (Voucher)
         $this->loadAvailablePromos();
         foreach ($this->available_promos as $p) {
             if (isset($p['kode_promo']) && strtoupper(trim($p['kode_promo'])) === $input) {
@@ -688,8 +651,8 @@ class BookingForm extends Component
             'grand_total' => $this->grand_total,
             'status' => 'pending',
             'metode_pembayaran' => 'online', // Paksa online biar gak kena default qris dari DB
-            'affiliate_code' => $this->referral_code ?: null,
-            'affiliator_id' => $this->referral_code ? (\App\Models\AffiliatorProfile::where('referral_code', strtoupper($this->referral_code))->first()->user_id ?? null) : null,
+            'affiliate_code' => null,
+            'affiliator_id' => null,
         ]);
 
         // --- PUSH NOTIFICATION KE ADMIN (PESANAN BARU) ---

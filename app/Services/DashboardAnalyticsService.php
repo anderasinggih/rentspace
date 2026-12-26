@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AffiliateCommission;
 use App\Models\Rental;
 use App\Models\RentalItem;
 use App\Models\Unit;
@@ -106,13 +105,7 @@ class DashboardAnalyticsService
      */
     public function commissionSum(Carbon $start, Carbon $end): float
     {
-        return (float) AffiliateCommission::query()
-            ->join('rentals', 'affiliate_commissions.rental_id', '=', 'rentals.id')
-            ->whereNull('rentals.deleted_at')
-            ->whereIn('rentals.status', self::REALIZED_STATUSES)
-            ->whereNotNull('rentals.paid_at')
-            ->whereBetween('rentals.paid_at', [$start, $end])
-            ->sum('affiliate_commissions.amount');
+        return 0.0;
     }
 
     /**
@@ -193,16 +186,7 @@ class DashboardAnalyticsService
                 ->get()
                 ->keyBy('val');
 
-            $commissions = AffiliateCommission::query()
-                ->join('rentals', 'affiliate_commissions.rental_id', '=', 'rentals.id')
-                ->whereNull('rentals.deleted_at')
-                ->whereIn('rentals.status', self::REALIZED_STATUSES)
-                ->whereNotNull('rentals.paid_at')
-                ->whereBetween('rentals.paid_at', [$start, $end])
-                ->selectRaw("$formatStrJoin as val, SUM(affiliate_commissions.amount) as total_commission")
-                ->groupBy('val')
-                ->get()
-                ->keyBy('val');
+            $commissions = collect();
 
             $cursor = $start->copy()->startOfMonth();
             $limit = $end->copy()->endOfMonth();
@@ -237,16 +221,7 @@ class DashboardAnalyticsService
                 ->get()
                 ->keyBy('val');
 
-            $commissions = AffiliateCommission::query()
-                ->join('rentals', 'affiliate_commissions.rental_id', '=', 'rentals.id')
-                ->whereNull('rentals.deleted_at')
-                ->whereIn('rentals.status', self::REALIZED_STATUSES)
-                ->whereNotNull('rentals.paid_at')
-                ->whereBetween('rentals.paid_at', [$start, $end])
-                ->selectRaw("$formatStrDayJoin as val, SUM(affiliate_commissions.amount) as total_commission")
-                ->groupBy('val')
-                ->get()
-                ->keyBy('val');
+            $commissions = collect();
 
             $diff = $start->diffInDays($end);
             $cursor = $start->copy();
@@ -389,18 +364,7 @@ class DashboardAnalyticsService
             ->limit(5)
             ->get();
 
-        $topAffiliates = AffiliateCommission::query()
-            ->join('rentals', 'affiliate_commissions.rental_id', '=', 'rentals.id')
-            ->whereNull('rentals.deleted_at')
-            ->whereIn('rentals.status', self::REALIZED_STATUSES)
-            ->whereNotNull('rentals.paid_at')
-            ->whereBetween('rentals.paid_at', [$start, $end])
-            ->selectRaw('affiliate_commissions.affiliator_id, SUM(affiliate_commissions.amount) as total_commission, COUNT(affiliate_commissions.rental_id) as total_trx')
-            ->groupBy('affiliate_commissions.affiliator_id')
-            ->with('affiliator')
-            ->orderByDesc('total_commission')
-            ->limit(5)
-            ->get();
+        $topAffiliates = collect();
 
         $topUnits = RentalItem::query()
             ->whereHas('rental', function ($q) use ($start, $end) {
@@ -502,7 +466,7 @@ class DashboardAnalyticsService
         $end = Carbon::parse($endDate)->endOfDay();
 
         $query = $this->realizedQuery($start, $end)
-            ->with(['units' => fn ($q) => $q->withTrashed(), 'commissions', 'affiliator']);
+            ->with(['units' => fn ($q) => $q->withTrashed()]);
 
         $term = trim($search);
         if ($term !== '') {
@@ -683,7 +647,7 @@ class DashboardAnalyticsService
                 round((float) $r->grand_total),
                 round($comm),
                 round((float) $r->grand_total - $comm),
-                $r->affiliator->name ?? '-',
+                '-',
                 $r->applied_promo_name ?? '-',
             ], ';');
         }

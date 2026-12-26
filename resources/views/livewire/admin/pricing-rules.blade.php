@@ -281,19 +281,6 @@
                             @error('usage_limit') <span class="text-[10px] text-red-500">{{ $message }}</span> @enderror
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4 py-3 border-y border-border mt-2">
-                            <div class="flex items-center space-x-2" wire:key="aff-only-toggle">
-                                <input type="checkbox" id="is_affiliate_only_rule" wire:model="is_affiliate_only"
-                                    class="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer">
-                                <label for="is_affiliate_only_rule" class="text-[11px] font-medium text-primary cursor-pointer leading-none">Khusus Affiliator</label>
-                            </div>
-                            <div class="flex items-center space-x-2" wire:key="req-ref-toggle">
-                                <input type="checkbox" id="requires_referral_rule" wire:model="requires_referral"
-                                    class="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer">
-                                <label for="requires_referral_rule" class="text-[11px] font-medium text-sky-600 cursor-pointer leading-none">Wajib Kode Referral</label>
-                            </div>
-                        </div>
-
                         <div class="grid grid-cols-3 gap-2 mt-2">
                             <div class="flex items-center space-x-2" wire:key="active-toggle">
                                 <input type="checkbox" id="is_active_rule" wire:model.live="is_active"

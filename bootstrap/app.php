@@ -14,7 +14,6 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
-            \App\Http\Middleware\TrackReferral::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,
         ]);
 
@@ -23,10 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tv.token' => \App\Http\Middleware\VerifyTvToken::class,
         ]);
 
-        $middleware->validateCsrfTokens(except: [
-            'official-midtrans-callback',
-            'midtrans/*',
-        ]);
+        $middleware->validateCsrfTokens(except: []);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

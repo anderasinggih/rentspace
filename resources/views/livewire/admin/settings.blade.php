@@ -17,7 +17,7 @@
         <!-- Tab Navigation (Segmented UI) -->
         <div class="p-1.5 bg-muted/40 rounded-xl flex items-center w-full gap-1 border border-border/50 overflow-x-auto no-scrollbar">
             <button wire:click="$set('activeTab', 'akun')"
-                title="Akun & Affiliate"
+                title="Akun"
                 class="flex-1 inline-flex items-center justify-center rounded-lg py-2 text-sm font-medium transition-all
                 {{ $activeTab === 'akun' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50' }}">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -358,99 +358,6 @@
                                                     </div>
                                                 </div>
 
-                                                <div class="space-y-4">
-                                                    <div class="flex items-center space-x-2">
-                                                        <button type="button"
-                                                            wire:click="$set('is_also_affiliate', {{ !$is_also_affiliate ? 'true' : 'false' }})"
-                                                            class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background {{ $is_also_affiliate ? 'bg-primary' : 'bg-input' }}">
-                                                            <span
-                                                                class="pointer-events-none block h-4 w-4 rounded-full bg-background shadow-lg ring-0 transition-transform {{ $is_also_affiliate ? 'translate-x-4' : 'translate-x-0' }}"></span>
-                                                        </button>
-                                                        <span class="text-sm font-medium text-foreground italic flex items-center gap-1.5">
-                                                            Aktifkan sebagai Affiliator
-                                                            @if($is_also_affiliate)
-                                                                <span
-                                                                    class="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-bold">Aktif</span>
-                                                            @endif
-                                                        </span>
-                                                    </div>
-                                                </div>
-
-                                                @if($role === 'affiliator' || $is_also_affiliate)
-                                                    <div class="mt-4 p-4 rounded-lg bg-primary/5 border border-primary/10 space-y-4">
-                                                        <h4 class="text-[11px] font-black tracking-widest text-primary">Detail Profil Affiliator</h4>
-
-                                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                                            <div>
-                                                                <label class="block text-[10px] font-bold text-muted-foreground mb-1">Kode
-                                                                    Referral</label>
-                                                                <input type="text" wire:model="affiliate_referral_code" placeholder="CONTOH: AB123"
-                                                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm font-mono uppercase focus-visible:ring-primary">
-                                                                @error('affiliate_referral_code') <span
-                                                                class="text-red-500 text-[10px]">{{ $message }}</span> @enderror
-                                                            </div>
-                                                            <div>
-                                                                <label class="block text-[10px] font-bold text-muted-foreground mb-1">Komisi (%)</label>
-                                                                <input type="number" wire:model="affiliate_commission_rate" min="0" max="100"
-                                                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:ring-primary">
-                                                                @error('affiliate_commission_rate') <span
-                                                                class="text-red-500 text-[10px]">{{ $message }}</span> @enderror
-                                                            </div>
-                                                            <div>
-                                                                <label class="block text-[10px] font-bold text-muted-foreground mb-1">WhatsApp
-                                                                    (628...)</label>
-                                                                <input type="text" wire:model="affiliate_no_hp" placeholder="628..."
-                                                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:ring-primary">
-                                                                @error('affiliate_no_hp') <span class="text-red-500 text-[10px]">{{ $message }}</span>
-                                                                @enderror
-                                                            </div>
-                                                        </div>
-
-                                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                            <div>
-                                                                <label class="block text-[10px] font-bold text-muted-foreground mb-1">NIK (KTP)</label>
-                                                                <input type="text" wire:model="affiliate_nik" placeholder="320..."
-                                                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:ring-primary">
-                                                            </div>
-                                                            <div>
-                                                                <label class="block text-[10px] font-bold text-muted-foreground mb-1">Alamat
-                                                                    Tinggal</label>
-                                                                <input type="text" wire:model="affiliate_alamat" placeholder="Jl. Merdeka..."
-                                                                    class="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:ring-primary">
-                                                            </div>
-                                                        </div>
-
-                                                        <div class="pt-4 border-t border-primary/10">
-                                                            <h5 class="text-[10px] font-bold text-muted-foreground mb-3 flex items-center gap-2">
-                                                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
-                                                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                                    stroke-linejoin="round">
-                                                                    <rect width="20" height="14" x="2" y="5" rx="2" />
-                                                                    <line x1="2" x2="22" y1="10" y2="10" />
-                                                                </svg>
-                                                                Informasi Rekening Payout
-                                                            </h5>
-                                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                                                <div>
-                                                                    <input type="text" wire:model="affiliate_bank_name"
-                                                                        placeholder="Nama Bank (BCA, Mandiri, dll)"
-                                                                        class="h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs focus-visible:ring-primary">
-                                                                </div>
-                                                                <div>
-                                                                    <input type="text" wire:model="affiliate_bank_account_number"
-                                                                        placeholder="Nomor Rekening"
-                                                                        class="h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs focus-visible:ring-primary">
-                                                                </div>
-                                                                <div>
-                                                                    <input type="text" wire:model="affiliate_bank_account_name"
-                                                                        placeholder="Nama Pemilik Rekening"
-                                                                        class="h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs focus-visible:ring-primary">
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                @endif
-
                                                 <div class="flex gap-2">
                                                     <button type="submit"
                                                         wire:confirm="{{ $isEditMode ? 'Simpan perubahan data akun ini?' : 'Tambah akun baru?' }}"
@@ -619,9 +526,6 @@
                                                                                 <x-ui.badge variant="zinc">Viewer</x-ui.badge>
                                                                             @endif
 
-                                                                            @if($user->affiliateProfile)
-                                                                                <x-ui.badge variant="blue">Affiliator</x-ui.badge>
-                                                                            @endif
                                                                         </div>
                                                                     </td>
                                                                     <td class="px-4 py-3 text-xs text-muted-foreground hidden sm:table-cell">
@@ -763,13 +667,6 @@
                             <p class="text-xs text-muted-foreground mt-1">Jika *customer* telat melebihi batas menit yang
                                 ditentukan setelah jadwal selesai, Anda akan diminta memasukkan opsi Denda saat
                                 menyelesai transaksi.</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium mb-1">Minimal Penarikan Komisi Affiliate (Rp)</label>
-                            <input type="number" wire:model="min_payout"
-                                class="h-9 w-48 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                            <p class="text-xs text-muted-foreground mt-1">Jumlah minimum saldo komisi yang harus dimiliki
-                                mitra sebelum mereka dapat mengajukan penarikan dana.</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-1">Nomor WhatsApp Pelayanan Admin (format

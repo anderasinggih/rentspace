@@ -25,7 +25,7 @@ class ExcelExportService
     public function buildRecapXlsx(string $title, Carbon $start, Carbon $end, bool $includeMonthlyBreakdown = false): string
     {
         $rentals = $this->analytics->realizedQuery($start, $end)
-            ->with(['units' => fn ($q) => $q->withTrashed(), 'commissions', 'affiliator'])
+            ->with(['units' => fn ($q) => $q->withTrashed()])
             ->orderBy('paid_at')
             ->get();
 
@@ -235,7 +235,7 @@ class ExcelExportService
                 round((float) $r->grand_total),
                 round($comm),
                 round((float) $r->grand_total - $comm),
-                $r->affiliator->name ?? '-',
+                '-',
                 $r->applied_promo_name ?? '-',
             ], null, "A{$row}");
 

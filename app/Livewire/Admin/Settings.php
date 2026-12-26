@@ -26,7 +26,6 @@ class Settings extends Component
     public $editingUserId = null;
     public $isEditMode = false;
     public $name = '', $email = '', $password = '', $role = 'admin';
-    public $is_also_affiliate = false;
     public $sortField = 'created_at';
     public $sortDirection = 'desc';
 
@@ -43,11 +42,6 @@ class Settings extends Component
     {
         $this->resetPage();
     }
-
-    // Affiliator Profile Fields
-    public $affiliate_no_hp = '', $affiliate_nik = '', $affiliate_alamat = '';
-    public $affiliate_referral_code = '', $affiliate_commission_rate = 10;
-    public $affiliate_bank_name = '', $affiliate_bank_account_number = '', $affiliate_bank_account_name = '';
 
     public $home_title = '', $home_description = '', $city_name = '', $late_tolerance_minutes = 60;
     public $admin_wa = '', $admin_address = '', $admin_maps_url = '', $admin_map_lat = '', $admin_map_lng = '', $terms_conditions = '';
@@ -310,25 +304,15 @@ class Settings extends Component
             'name' => 'required|min:2',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|min:4',
-            'role' => 'required|in:admin,viewer,affiliator,staff'
+            'role' => 'required|in:admin,viewer,staff'
         ]);
 
-        $user = \App\Models\User::create([
+        \App\Models\User::create([
             'name' => $this->name,
             'email' => $this->email,
             'password' => \Illuminate\Support\Facades\Hash::make($this->password),
             'role' => $this->role
         ]);
-
-        // If role is affiliator, ensure profile is created
-        if ($this->role === 'affiliator') {
-            \App\Models\AffiliatorProfile::create([
-                'user_id' => $user->id,
-                'referral_code' => \App\Models\AffiliatorProfile::generateCode($user->name),
-                'commission_rate' => 10,
-                'status' => 'approved'
-            ]);
-        }
 
         $this->reset(['name', 'email', 'password', 'role']);
         session()->flash('user_message', 'Akun berhasil ditambahkan');
@@ -346,53 +330,18 @@ class Settings extends Component
         $this->email = $user->email;
         $this->role = $user->role;
         $this->password = ''; // Clear password field
-
-        // Load Affiliate Profile if exists
-        $profile = $user->affiliateProfile;
-        if ($profile) {
-            $this->is_also_affiliate = true;
-            $this->affiliate_no_hp = $profile->no_hp;
-            $this->affiliate_nik = $profile->nik;
-            $this->affiliate_alamat = $profile->alamat;
-            $this->affiliate_referral_code = $profile->referral_code;
-            $this->affiliate_commission_rate = $profile->commission_rate;
-            $this->affiliate_bank_name = $profile->bank_name;
-            $this->affiliate_bank_account_number = $profile->bank_account_number;
-            $this->affiliate_bank_account_name = $profile->bank_account_name;
-        } else {
-            $this->is_also_affiliate = ($this->role === 'affiliator');
-            $this->resetAffiliateFields();
-        }
-    }
-
-    private function resetAffiliateFields()
-    {
-        $this->reset([
-            'affiliate_no_hp', 'affiliate_nik', 'affiliate_alamat',
-            'affiliate_referral_code', 'affiliate_commission_rate',
-            'affiliate_bank_name', 'affiliate_bank_account_number', 'affiliate_bank_account_name'
-        ]);
-        $this->affiliate_commission_rate = 10;
     }
 
     public function updateUser()
     {
         if (auth()->user()->role !== 'admin' || !$this->editingUserId) return;
 
-        $rules = [
+        $this->validate([
             'name' => 'required|min:2',
             'email' => 'required|email|unique:users,email,' . $this->editingUserId,
-            'role' => 'required|in:admin,viewer,affiliator,staff',
+            'role' => 'required|in:admin,viewer,staff',
             'password' => 'nullable|min:4'
-        ];
-
-        if ($this->role === 'affiliator' || $this->is_also_affiliate) {
-            $rules['affiliate_no_hp'] = 'required';
-            $rules['affiliate_referral_code'] = 'required|alpha_num|unique:affiliator_profiles,referral_code,' . $this->editingUserId . ',user_id';
-            $rules['affiliate_commission_rate'] = 'required|numeric|min:0|max:100';
-        }
-
-        $this->validate($rules);
+        ]);
 
         $user = \App\Models\User::findOrFail($this->editingUserId);
         $user->name = $this->name;
@@ -405,35 +354,13 @@ class Settings extends Component
 
         $user->save();
 
-        // Sync Affiliate Profile
-        if ($this->role === 'affiliator' || $this->is_also_affiliate) {
-            \App\Models\AffiliatorProfile::updateOrCreate(
-                ['user_id' => $user->id],
-                [
-                    'no_hp' => $this->affiliate_no_hp,
-                    'nik' => $this->affiliate_nik,
-                    'alamat' => $this->affiliate_alamat,
-                    'referral_code' => strtoupper($this->affiliate_referral_code),
-                    'commission_rate' => $this->affiliate_commission_rate,
-                    'bank_name' => $this->affiliate_bank_name,
-                    'bank_account_number' => $this->affiliate_bank_account_number,
-                    'bank_account_name' => $this->affiliate_bank_account_name,
-                    'status' => 'approved' // Set approved by default if created by admin
-                ]
-            );
-        } else {
-            // Optional: Delete profile if no longer an affiliate?
-            // Decided to keep it but user can deactivate in separate logic.
-        }
-
         $this->cancelEdit();
         session()->flash('user_message', 'Akun berhasil diperbarui.');
     }
 
     public function cancelEdit()
     {
-        $this->reset(['editingUserId', 'isEditMode', 'name', 'email', 'password', 'role', 'is_also_affiliate']);
-        $this->resetAffiliateFields();
+        $this->reset(['editingUserId', 'isEditMode', 'name', 'email', 'password', 'role']);
         $this->role = 'admin';
         $this->resetValidation();
     }

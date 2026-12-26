@@ -105,10 +105,6 @@
                 <span>Activity Log</span><span class="text-muted-foreground/50">›</span>
             </a>
             @if($role === 'admin')
-            <a href="{{ route('admin.affiliate') }}" wire:navigate @click="adminMenuOpen = false"
-                class="lvn-nav-item {{ request()->routeIs('admin.affiliate') ? 'lvn-nav-active' : '' }}">
-                <span>Affiliate</span><span class="text-muted-foreground/50">›</span>
-            </a>
             <a href="{{ route('admin.settings') }}" wire:navigate @click="adminMenuOpen = false"
                 class="lvn-nav-item {{ request()->routeIs('admin.settings') ? 'lvn-nav-active' : '' }}">
                 <span>Pengaturan</span><span class="text-muted-foreground/50">›</span>
