@@ -46,23 +46,23 @@
         </div>
     </div>
 
-    <!-- Compact Summary Strip (single container, no box spam) -->
-    <div class="lvn-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-x divide-border">
-        <div class="px-4 py-3 border-b sm:border-b-0 border-border">
+    <!-- Flat KPI Strip (no container box) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 pb-4 border-b border-border">
+        <div>
             <p class="text-[11px] text-muted-foreground">Sedang Disewa</p>
-            <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ $activeRentals->count() }}</p>
+            <p class="text-2xl font-semibold text-foreground tabular-nums leading-tight mt-0.5">{{ $activeRentals->count() }}</p>
         </div>
-        <div class="px-4 py-3 border-b sm:border-b-0 border-border">
+        <div>
             <p class="text-[11px] text-muted-foreground">Segera Kembali (&le;6j)</p>
-            <p class="text-lg font-semibold {{ $endingSoonCount > 0 ? 'text-amber-500' : 'text-foreground' }} tabular-nums mt-0.5">{{ $endingSoonCount }}</p>
+            <p class="text-2xl font-semibold {{ $endingSoonCount > 0 ? 'text-amber-500' : 'text-foreground' }} tabular-nums leading-tight mt-0.5">{{ $endingSoonCount }}</p>
         </div>
-        <div class="px-4 py-3">
+        <div>
             <p class="text-[11px] text-muted-foreground">Pending / Verifikasi</p>
-            <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ $pendingCount }}</p>
+            <p class="text-2xl font-semibold text-foreground tabular-nums leading-tight mt-0.5">{{ $pendingCount }}</p>
         </div>
-        <div class="px-4 py-3">
+        <div>
             <p class="text-[11px] text-muted-foreground">Unit Aktif Tersedia</p>
-            <p class="text-lg font-semibold text-emerald-500 tabular-nums mt-0.5">{{ $availableUnits->count() }}<span class="text-xs font-normal text-muted-foreground"> / {{ $totalActiveCount }}</span></p>
+            <p class="text-2xl font-semibold text-primary tabular-nums leading-tight mt-0.5">{{ $availableUnits->count() }}<span class="text-xs font-normal text-muted-foreground"> / {{ $totalActiveCount }}</span></p>
         </div>
     </div>
 
@@ -267,8 +267,8 @@
                             </div>
 
                             <div class="flex items-center gap-3 shrink-0">
-                                <!-- Live Countdown -->
-                                <div class="text-right pr-3 border-r border-border"
+                                <!-- Live Countdown (larger, no arrow) -->
+                                <div class="text-right shrink-0"
                                      x-data="{
                                         timeLeft: '',
                                         endTime: {{ $rental->waktu_selesai->timestamp }},
@@ -289,12 +289,7 @@
                                      }"
                                      x-init="update(); setInterval(() => update(), 60000)">
                                     <p class="text-[10px] text-muted-foreground leading-none">{{ $isOverdue ? 'Telat' : 'Sisa' }}</p>
-                                    <p x-text="timeLeft" class="text-xs font-semibold tabular-nums mt-0.5 {{ $isOverdue ? 'text-rose-500' : 'text-emerald-500' }}"></p>
-                                </div>
-
-                                <div class="w-7 h-7 rounded-lg bg-muted/60 flex items-center justify-center text-muted-foreground transition-transform duration-200"
-                                     :class="expanded ? 'rotate-180 text-primary' : ''">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                    <p x-text="timeLeft" class="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5 {{ $isOverdue ? 'text-rose-500' : 'text-emerald-500' }}"></p>
                                 </div>
                             </div>
                         </div>
@@ -446,8 +441,8 @@
                             </div>
 
                             <div class="flex items-center gap-3 shrink-0">
-                                <!-- Countdown to Start -->
-                                <div class="text-right pr-3 border-r border-border"
+                                <!-- Countdown to Start (larger, no arrow) -->
+                                <div class="text-right shrink-0"
                                      x-data="{
                                         timeleft: '',
                                         startTime: {{ $rental->waktu_mulai->timestamp }},
@@ -467,12 +462,7 @@
                                      }"
                                      x-init="update(); setInterval(() => update(), 60000)">
                                     <p class="text-[10px] text-muted-foreground leading-none">Mulai</p>
-                                    <p x-text="timeleft" class="text-xs font-semibold tabular-nums mt-0.5 text-amber-500"></p>
-                                </div>
-
-                                <div class="w-7 h-7 rounded-lg bg-muted/60 flex items-center justify-center text-muted-foreground transition-transform duration-200"
-                                     :class="expanded ? 'rotate-180 text-primary' : ''">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                    <p x-text="timeleft" class="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5 {{ $rental->status === 'paid' ? 'text-sky-500' : 'text-amber-500' }}"></p>
                                 </div>
                             </div>
                         </div>
