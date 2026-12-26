@@ -1,8 +1,4 @@
 {
-  "_SMAAPass-CXBr39re.js": {
-    "file": "assets/SMAAPass-CXBr39re.js",
-    "name": "SMAAPass"
-  },
   "resources/css/app.css": {
     "file": "assets/app-BFzqNMOz.css",
     "src": "resources/css/app.css",
@@ -17,23 +13,5 @@
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
-  },
-  "resources/js/office3d/boot.js": {
-    "file": "assets/boot-CuIQKdLb.js",
-    "name": "boot",
-    "src": "resources/js/office3d/boot.js",
-    "isEntry": true,
-    "imports": [
-      "_SMAAPass-CXBr39re.js"
-    ]
-  },
-  "resources/js/three-office-runtime.js": {
-    "file": "assets/three-office-runtime-DTGmUak_.js",
-    "name": "three-office-runtime",
-    "src": "resources/js/three-office-runtime.js",
-    "isEntry": true,
-    "imports": [
-      "_SMAAPass-CXBr39re.js"
-    ]
   }
 }
