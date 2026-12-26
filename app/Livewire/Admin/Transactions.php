@@ -624,55 +624,93 @@ class Transactions extends Component
         $selisihTagihan = $biayaSewa + $dendaTelat - $diskon;
 
         $before = [
-            'waktu_selesai' => $trx->waktu_selesai->format('Y-m-d H:i:s'),
-            'subtotal_harga' => $trx->subtotal_harga,
-            'denda' => $trx->denda,
-            'potongan_diskon' => $trx->potongan_diskon,
-            'grand_total' => $trx->grand_total,
+            'parent_booking_code' => $trx->booking_code,
+            'parent_status' => $trx->status,
+            'parent_waktu_selesai' => $trx->waktu_selesai->format('Y-m-d H:i:s'),
+            'parent_grand_total' => $trx->grand_total,
         ];
 
-        // Update rental: perpanjang waktu selesai dan tambahkan komponen biaya
-        $newSubtotal = $trx->subtotal_harga + $biayaSewa;
-        $newDenda = $trx->denda + $dendaTelat;
-        $newDiskon = $trx->potongan_diskon + $diskon;
-        $newGrandTotal = $trx->grand_total + $selisihTagihan;
+        $extRental = \Illuminate\Support\Facades\DB::transaction(function () use ($trx, $currentEnd, $newEnd, $biayaSewa, $dendaTelat, $diskon, $selisihTagihan) {
+            $wasRenting = ($trx->status === 'renting');
 
-        $trx->update([
-            'waktu_selesai' => $newEnd,
-            'subtotal_harga' => $newSubtotal,
-            'denda' => $newDenda,
-            'potongan_diskon' => $newDiskon,
-            'grand_total' => $newGrandTotal,
-        ]);
+            // Buat invoice perpanjangan BARU dengan paid_at = hari ini agar kas masuk & chart akurat per tanggal bayar
+            $ext = Rental::create([
+                'unit_id' => $trx->unit_id,
+                'nama' => $trx->nama,
+                'nik' => $trx->nik,
+                'email' => $trx->email,
+                'alamat' => $trx->alamat,
+                'sosial_media' => $trx->sosial_media,
+                'no_wa' => $trx->no_wa,
+                'waktu_mulai' => $currentEnd,
+                'waktu_selesai' => $newEnd,
+                'subtotal_harga' => $biayaSewa,
+                'potongan_diskon' => $diskon,
+                'denda' => $dendaTelat,
+                'denda_kerusakan' => 0,
+                'kode_unik_pembayaran' => 0,
+                'grand_total' => $selisihTagihan,
+                'status' => $wasRenting ? 'renting' : 'paid',
+                'metode_pembayaran' => $trx->metode_pembayaran ?: 'manual_qris',
+                'paid_at' => now(),
+                'handed_over_at' => $wasRenting ? now() : null,
+                'applied_promo_name' => $this->extendCatatan ? ('Perpanjangan: ' . $this->extendCatatan) : ('Perpanjangan dari ' . $trx->booking_code),
+                'payment_details' => [
+                    'is_extension' => true,
+                    'extended_from_id' => $trx->id,
+                    'extended_from_code' => $trx->booking_code,
+                    'catatan' => $this->extendCatatan,
+                ],
+            ]);
+
+            // Attach unit yang sama ke invoice perpanjangan baru
+            $unitCount = max(1, $trx->units->count());
+            $pricePerUnit = round($biayaSewa / $unitCount);
+            foreach ($trx->units as $u) {
+                $ext->units()->attach($u->id, ['price_snapshot' => $pricePerUnit]);
+            }
+
+            // Jika transaksi sebelumnya sedang berjalan (renting), tutup sebagai completed
+            // agar tidak dobel tampil di Monitoring aktif & tidak bentrok jadwal
+            if ($wasRenting) {
+                $trx->update([
+                    'status' => 'completed',
+                    'completed_at' => now(),
+                ]);
+            }
+
+            return $ext;
+        });
 
         $after = [
-            'waktu_selesai' => $newEnd->format('Y-m-d H:i:s'),
-            'subtotal_harga' => $newSubtotal,
-            'denda' => $newDenda,
-            'potongan_diskon' => $newDiskon,
-            'grand_total' => $newGrandTotal,
+            'extension_booking_code' => $extRental->booking_code,
+            'extension_waktu_mulai' => $currentEnd->format('Y-m-d H:i:s'),
+            'extension_waktu_selesai' => $newEnd->format('Y-m-d H:i:s'),
+            'extension_paid_at' => $extRental->paid_at->format('Y-m-d H:i:s'),
             'perpanjangan_biaya' => $biayaSewa,
             'perpanjangan_denda' => $dendaTelat,
             'perpanjangan_diskon' => $diskon,
+            'perpanjangan_total' => $selisihTagihan,
             'catatan' => $this->extendCatatan,
         ];
 
         $unitNames = $trx->units->pluck('seri')->implode(', ') ?: ($trx->unit->seri ?? 'Unit');
-        $rentalLabel = $trx->nama ? "{$trx->nama} ({$trx->booking_code})" : $trx->booking_code;
-        $logDesc = "Perpanjang sewa {$rentalLabel} (+{$this->extendHours} jam s/d {$newEnd->format('d/m/Y H:i')}) tagihan baru: Rp" . number_format($selisihTagihan, 0, ',', '.');
+        $rentalLabel = $trx->nama ? "{$trx->nama} ({$trx->booking_code} -> {$extRental->booking_code})" : "{$trx->booking_code} -> {$extRental->booking_code}";
+        $logDesc = "Perpanjang sewa {$rentalLabel} (+{$this->extendHours} jam s/d {$newEnd->format('d/m/Y H:i')}) invoice baru {$extRental->booking_code}: Rp" . number_format($selisihTagihan, 0, ',', '.');
         if ($dendaTelat > 0) {
             $logDesc .= " (termasuk denda telat Rp" . number_format($dendaTelat, 0, ',', '.') . ")";
         }
         if ($diskon > 0) {
             $logDesc .= " (diskon Rp" . number_format($diskon, 0, ',', '.') . ")";
         }
-        $this->logActivity('extend_rental', $trx, $logDesc, $before, $after);
+        $this->logActivity('extend_rental', $extRental, $logDesc, $before, $after);
 
-        // Siapkan Template Pesan WhatsApp
+        // Siapkan Template Pesan WhatsApp mengarah ke INVOICE PERPANJANGAN BARU
         $waMessage = "Halo Kak *" . ($trx->nama ?: 'Kak') . "*,\n";
-        $waMessage .= "Perpanjangan sewa untuk unit *" . $unitNames . "* (" . $trx->booking_code . ") telah berhasil diproses! ⚡\n\n";
-        $waMessage .= "📅 *Jadwal Selesai Baru:*\n" . $newEnd->format('d M Y, H:i') . " WIB\n\n";
-        $waMessage .= "💰 *Rincian Biaya Tambahan:*\n";
+        $waMessage .= "Perpanjangan sewa untuk unit *" . $unitNames . "* telah berhasil diproses! ⚡\n\n";
+        $waMessage .= "🧾 *Kode Invoice Baru:* " . $extRental->booking_code . "\n";
+        $waMessage .= "📅 *Periode Perpanjangan:*\n" . $currentEnd->format('d M Y, H:i') . " s/d " . $newEnd->format('d M Y, H:i') . " WIB\n\n";
+        $waMessage .= "💰 *Rincian Biaya Perpanjangan:*\n";
         $waMessage .= "• Biaya Sewa Tambahan: Rp " . number_format($biayaSewa, 0, ',', '.') . "\n";
         if ($dendaTelat > 0) {
             $waMessage .= "• Denda Keterlambatan: Rp " . number_format($dendaTelat, 0, ',', '.') . "\n";
@@ -685,13 +723,13 @@ class Transactions extends Component
         if ($this->extendCatatan) {
             $waMessage .= "📝 *Catatan:* " . $this->extendCatatan . "\n\n";
         }
-        $waMessage .= "Lihat detail invoice: " . route('public.success', $trx->booking_code) . "\n\n";
-        $waMessage .= "Silakan lakukan pembayaran sesuai nominal di atas. Terima kasih telah mempercayakan sewa di Rent Space! 🙏✨";
+        $waMessage .= "Lihat detail invoice perpanjangan: " . route('public.success', $extRental->booking_code) . "\n\n";
+        $waMessage .= "Terima kasih telah mempercayakan sewa di Rent Space! 🙏✨";
 
         $waNumber = \App\Helpers\CustomerHelper::formatWa($trx->no_wa);
         $waUrl = "https://wa.me/" . $waNumber . "?text=" . rawurlencode($waMessage);
 
-        session()->flash('message', "Sewa {$trx->booking_code} berhasil diperpanjang s/d {$newEnd->format('d/m/Y H:i')}.");
+        session()->flash('message', "Perpanjangan dibuat sebagai invoice baru {$extRental->booking_code} (s/d {$newEnd->format('d/m/Y H:i')}).");
 
         if ($actualSendWa && $waNumber) {
             $this->dispatch('open-url', url: $waUrl);

@@ -1,11 +1,18 @@
 <div class="space-y-6">
     <!-- Top Action Bar -->
-    <div class="flex items-center justify-end">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="relative w-full sm:w-80 group">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari nama / nomor pelanggan..." 
                 class="flex h-9 w-full rounded-xl border border-input bg-background/80 px-9 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary shadow-xs transition-all">
         </div>
+
+        <button type="button" wire:click="exportProfilingXlsx" wire:loading.attr="disabled"
+            class="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-full bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-95 transition-all shadow-sm shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span wire:loading.remove wire:target="exportProfilingXlsx">Export Profiling (.xlsx)</span>
+            <span wire:loading wire:target="exportProfilingXlsx">Menyiapkan...</span>
+        </button>
     </div>
 
     <!-- Quick Stats Cards (Minimalist Shadcn) -->
@@ -23,7 +30,7 @@
                         </div>
                         <div class="bg-muted/40 p-4 rounded-md border col-span-2">
                             <h3 class="text-xs font-semibold uppercase text-muted-foreground">Total Revenue (Gross)</h3>
-                            <div class="text-2xl font-bold mt-1">Rp {{ number_format(\App\Models\Rental::whereIn('status', ['paid', 'completed'])->sum('grand_total'), 0, ',', '.') }}</div>
+                            <div class="text-2xl font-bold mt-1">Rp {{ number_format(\App\Models\Rental::whereIn('status', \App\Services\DashboardAnalyticsService::REALIZED_STATUSES)->sum('grand_total'), 0, ',', '.') }}</div>
                         </div>
     </div>
 

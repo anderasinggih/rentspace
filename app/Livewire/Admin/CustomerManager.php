@@ -47,6 +47,22 @@ class CustomerManager extends Component
         return \App\Helpers\CustomerHelper::getTier($ltv);
     }
 
+    public function exportProfilingXlsx()
+    {
+        if (auth()->check() && auth()->user()->role === 'staff') {
+            abort(403);
+        }
+
+        $binary = app(\App\Services\ExcelExportService::class)->buildCustomerProfilingXlsx((string) $this->search);
+        $filename = 'profiling_pelanggan_' . now()->format('Y-m-d') . '.xlsx';
+
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
     public function render()
     {
         // Query unique customers based on No. WA using REALIZED rentals (matches Dashboard)

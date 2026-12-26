@@ -139,6 +139,38 @@ class ExcelExportService
         return $this->toBinary($spreadsheet, includeCharts: true);
     }
 
+    /**
+     * Build a standalone CRM Customer Profiling .xlsx workbook (no transaction history sheet),
+     * containing full customer profile columns, segment summary, and 2 native charts.
+     */
+    public function buildCustomerProfilingXlsx(string $search = ''): string
+    {
+        $term = trim($search);
+        $rentals = Rental::whereIn('status', DashboardAnalyticsService::REALIZED_STATUSES)
+            ->with(['units' => fn ($q) => $q->withTrashed()])
+            ->when($term !== '', function ($q) use ($term) {
+                $like = '%' . $term . '%';
+                $q->where(fn ($qq) => $qq
+                    ->where('nama', 'like', $like)
+                    ->orWhere('no_wa', 'like', $like));
+            })
+            ->orderBy('paid_at')
+            ->get();
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getProperties()
+            ->setCreator(config('app.name', 'RentSpace'))
+            ->setTitle('Profiling Pelanggan Rent Space')
+            ->setSubject('Data Profiling Pelanggan CRM');
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Helvetica')->setSize(10);
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Profiling Pelanggan');
+        $this->buildCustomerRecapSheet($sheet, $rentals);
+
+        return $this->toBinary($spreadsheet, includeCharts: true);
+    }
+
     private function buildReportSheet(
         Worksheet $sheet,
         string $title,
