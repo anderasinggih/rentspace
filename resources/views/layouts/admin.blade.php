@@ -49,6 +49,9 @@
     @endif
     <style>
         [x-cloak] { display: none !important; }
+        /* Fallback utility for tokens not registered in prebuilt Tailwind CSS */
+        .bg-card { background-color: var(--card); }
+        .bg-popover { background-color: var(--popover); }
         
         /* Prevent Flash of Light Mode & Transitions */
         .dark { color-scheme: dark; }

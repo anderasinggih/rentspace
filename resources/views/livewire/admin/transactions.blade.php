@@ -112,7 +112,7 @@
         <div class="block md:hidden space-y-2 mb-4">
             @forelse ($transactions as $trx)
                 @php
-                    $tolerance = (int) \App\Models\Setting::getVal('late_tolerance_minutes', 60);
+                    $tolerance = $lateTolerance ?? 60;
                     $isLate = ($trx->status === 'renting' && \Carbon\Carbon::parse($trx->waktu_selesai)->addMinutes($tolerance) < now());
                 @endphp
                 <div wire:click="openInspect({{ $trx->id }})"
@@ -298,7 +298,7 @@
                             <tbody class="divide-y divide-border text-xs">
                                 @forelse ($transactions as $trx)
                                     @php
-                                        $tolerance = (int) \App\Models\Setting::getVal('late_tolerance_minutes', 60);
+                                        $tolerance = $lateTolerance ?? 60;
                                         $isLate = ($trx->status === 'renting' && \Carbon\Carbon::parse($trx->waktu_selesai)->addMinutes($tolerance) < now());
                                     @endphp
                                     <tr wire:click="openInspect({{ $trx->id }})"

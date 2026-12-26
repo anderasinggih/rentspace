@@ -3,9 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Rental;
-use App\Mail\PaymentConfirmedNotification;
-use App\Mail\OrderCancelledNotification;
-use Illuminate\Support\Facades\Mail;
+use App\Services\TransactionService;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Livewire\WithFileUploads;
@@ -311,40 +309,7 @@ class Transactions extends Component
 
     private function sendEmailNotification($rental, $type)
     {
-        $isAdminEmailEnabled = \App\Models\Setting::getVal('is_email_active', '1') == '1';
-        $isUserEmailEnabled = \App\Models\Setting::getVal('is_user_email_active', '1') == '1';
-        
-        if (!$isAdminEmailEnabled && !$isUserEmailEnabled) return;
-
-        try {
-            // 1. Prepare recipients
-            $emails = [];
-            
-            if ($isAdminEmailEnabled) {
-                $adminEmail = \App\Models\Setting::getVal('admin_email_recipients');
-                if (!$adminEmail) {
-                    $adminEmail = config('mail.admin_email') ?: config('mail.from.address');
-                }
-                if ($adminEmail) {
-                    $emails = array_merge($emails, array_map('trim', explode(',', $adminEmail)));
-                }
-            }
-
-            if ($isUserEmailEnabled && $rental->email) {
-                $emails[] = $rental->email;
-            }
-
-            // 2. Send the right notification
-            if (!empty($emails)) {
-                if ($type === 'paid') {
-                    \App\Helpers\MailHelper::logAndQueue($emails, new \App\Mail\PaymentConfirmedNotification($rental), 'Payment Confirmation');
-                } elseif ($type === 'cancelled') {
-                    \App\Helpers\MailHelper::logAndQueue($emails, new \App\Mail\OrderCancelledNotification($rental), 'Order Cancellation');
-                }
-            }
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error("TRANSACTION EMAIL FAILED: " . $e->getMessage());
-        }
+        app(TransactionService::class)->sendStatusEmail($rental, $type);
     }
 
     public function openDendaModal($id)
@@ -740,33 +705,7 @@ class Transactions extends Component
 
     private function calculateAffiliateCommission($rental)
     {
-        if ($rental->affiliator_id) {
-            // Prevent double crediting
-            $exists = \App\Models\AffiliateCommission::where('rental_id', $rental->id)->exists();
-            if ($exists) {
-                return;
-            }
-
-            $profile = \App\Models\AffiliatorProfile::where('user_id', $rental->affiliator_id)->first();
-            if ($profile && $profile->status === 'approved') {
-                // Commission is usually based on subtotal_harga (the rental price excluding Unique Code/Denda)
-                $amount = $rental->subtotal_harga * ($profile->commission_rate / 100);
-                
-                \App\Models\AffiliateCommission::create([
-                    'affiliator_id' => $rental->affiliator_id,
-                    'rental_id' => $rental->id,
-                    'amount' => $amount,
-                    'status' => 'earned'
-                ]);
-
-                // Absolute Recalculation (The Ultimate Fix)
-                $totalEarned = \App\Models\AffiliateCommission::where('affiliator_id', $rental->affiliator_id)->sum('amount');
-                $totalWithdrawn = \App\Models\AffiliatePayout::where('affiliator_id', $rental->affiliator_id)->sum('amount');
-                
-                $profile->balance = $totalEarned - $totalWithdrawn;
-                $profile->save();
-            }
-        }
+        app(TransactionService::class)->awardAffiliateCommission($rental);
     }
 
     public function deleteRow($id)
@@ -830,18 +769,7 @@ class Transactions extends Component
 
     private function syncAffiliateBalance($userId)
     {
-        $profile = \App\Models\AffiliatorProfile::where('user_id', $userId)->first();
-        if ($profile) {
-            // Commissions only from non-deleted rentals
-            $totalEarned = \App\Models\AffiliateCommission::where('affiliator_id', $userId)
-                ->whereHas('rental')
-                ->sum('amount');
-            
-            $totalWithdrawn = \App\Models\AffiliatePayout::where('affiliator_id', $userId)->sum('amount');
-            
-            $profile->balance = $totalEarned - $totalWithdrawn;
-            $profile->save();
-        }
+        app(TransactionService::class)->syncAffiliateBalance((int) $userId);
     }
 
     public function openInspect($id)
@@ -1170,23 +1098,13 @@ class Transactions extends Component
     {
         if (auth()->user()->role !== 'admin') return;
 
-        $transactions = Rental::with(['units', 'affiliator', 'commissions'])
-            ->when($this->filterStatus === 'trashed', fn($q) => $q->onlyTrashed())
-            ->when($this->search, function ($q) {
-                $q->where(fn($qq) => $qq->where('nama', 'like', '%' . $this->search . '%')
-                ->orWhere('id', 'like', '%' . $this->search . '%')
-                ->orWhere('booking_code', 'like', '%' . $this->search . '%')
-                ->orWhere('no_wa', 'like', '%' . $this->search . '%'));
-            })
-            ->when($this->filterStatus && $this->filterStatus !== 'trashed', function ($q) {
-                $q->where('status', $this->filterStatus);
-            })
-            ->when($this->dateStart, function ($q) {
-                $q->whereDate('waktu_mulai', '>=', $this->dateStart);
-            })
-            ->when($this->dateEnd, function ($q) {
-                $q->whereDate('waktu_mulai', '<=', $this->dateEnd);
-            })
+        $transactions = app(TransactionService::class)
+            ->buildFilteredQuery(
+                (string) $this->search,
+                (string) $this->filterStatus,
+                (string) $this->dateStart,
+                (string) $this->dateEnd
+            )
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -1279,46 +1197,29 @@ class Transactions extends Component
         $this->resetPage();
     }
 
-    public function render()
+    public function render(TransactionService $service)
     {
-        $statusCounts = [
-            'all' => Rental::count(),
-            'pending' => Rental::whereIn('status', ['pending', 'pending_confirmation'])->count(),
-            'paid' => Rental::where('status', 'paid')->count(),
-            'renting' => Rental::where('status', 'renting')->count(),
-            'completed' => Rental::where('status', 'completed')->count(),
-            'cancelled' => Rental::where('status', 'cancelled')->count(),
-            'trashed' => auth()->check() && auth()->user()->role === 'admin' ? Rental::onlyTrashed()->count() : 0,
-        ];
+        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+        $statusCounts = $service->getStatusCounts($isAdmin);
+        [$sortField, $sortDirection] = $service->normalizeSort((string) $this->sortField, (string) $this->sortDirection);
 
-        $query = Rental::with(['units', 'affiliator', 'commissions'])
-            ->when($this->filterStatus === 'trashed', fn($q) => $q->onlyTrashed())
-            ->when($this->search, function ($q) {
-                $q->where(fn($qq) => $qq->where('nama', 'like', '%' . $this->search . '%')
-                    ->orWhere('id', 'like', '%' . $this->search . '%')
-                    ->orWhere('booking_code', 'like', '%' . $this->search . '%')
-                    ->orWhere('no_wa', 'like', '%' . $this->search . '%'));
-            })
-            ->when($this->filterStatus && $this->filterStatus !== 'all' && $this->filterStatus !== 'trashed', function ($q) {
-                if ($this->filterStatus === 'pending') {
-                    $q->whereIn('status', ['pending', 'pending_confirmation']);
-                } else {
-                    $q->where('status', $this->filterStatus);
-                }
-            })
-            ->when($this->dateStart, function ($q) {
-                $q->whereDate('waktu_mulai', '>=', $this->dateStart);
-            })
-            ->when($this->dateEnd, function ($q) {
-                $q->whereDate('waktu_mulai', '<=', $this->dateEnd);
-            })
+        $transactions = $service
+            ->buildFilteredQuery(
+                (string) $this->search,
+                (string) $this->filterStatus,
+                (string) $this->dateStart,
+                (string) $this->dateEnd
+            )
             ->orderByRaw("CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END ASC")
-            ->orderBy($this->sortField, $this->sortDirection)
+            ->orderBy($sortField, $sortDirection)
             ->paginate($this->perPage);
 
+        $lateTolerance = (int) \App\Models\Setting::getVal('late_tolerance_minutes', 60);
+
         return view('livewire.admin.transactions', [
-            'transactions' => $query,
+            'transactions' => $transactions,
             'statusCounts' => $statusCounts,
+            'lateTolerance' => $lateTolerance,
         ])->layout('layouts.admin');
     }
 }
