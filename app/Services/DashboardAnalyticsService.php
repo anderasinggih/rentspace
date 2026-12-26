@@ -492,4 +492,200 @@ class DashboardAnalyticsService
             'isEndMonth' => now()->day >= (now()->daysInMonth - 7),
         ];
     }
+
+    /**
+     * Build a filtered breakdown query aligned with Net Income Analysis (paid_at & realized statuses).
+     */
+    public function breakdownQuery(string $startDate, string $endDate, string $search = ''): Builder
+    {
+        $start = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate)->endOfDay();
+
+        $query = $this->realizedQuery($start, $end)
+            ->with(['units' => fn ($q) => $q->withTrashed(), 'commissions', 'affiliator']);
+
+        $term = trim($search);
+        if ($term !== '') {
+            $query->where(function (Builder $q) use ($term) {
+                $q->where('nama', 'like', "%{$term}%")
+                    ->orWhere('booking_code', 'like', "%{$term}%")
+                    ->orWhere('no_wa', 'like', "%{$term}%")
+                    ->orWhere('metode_pembayaran', 'like', "%{$term}%");
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Generate CSV stream content for a complete Monthly or Yearly Recap (Excel UTF-8 BOM + ';').
+     */
+    public function buildRecapCsv(string $title, Carbon $start, Carbon $end, bool $includeMonthlyBreakdown = false): string
+    {
+        $rentals = $this->realizedQuery($start, $end)
+            ->with(['units' => fn ($q) => $q->withTrashed(), 'commissions', 'affiliator'])
+            ->orderBy('paid_at')
+            ->get();
+
+        $grossTotal = (float) $rentals->sum('grand_total');
+        $discountTotal = (float) $rentals->sum('potongan_diskon');
+        $dendaTotal = (float) $rentals->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0));
+        $commissionTotal = $this->commissionSum($start, $end);
+        $netIncome = $grossTotal - $commissionTotal;
+        $trxCount = $rentals->count();
+        $aov = $trxCount > 0 ? $grossTotal / $trxCount : 0;
+
+        $paymentGroups = $rentals->groupBy(fn ($r) => strtoupper($r->metode_pembayaran ?: 'QRIS'))
+            ->map(fn ($g) => ['count' => $g->count(), 'total' => (float) $g->sum('grand_total')])
+            ->sortByDesc('total');
+
+        $fh = fopen('php://temp', 'r+');
+        fwrite($fh, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+        // 1. Header & Financial Summary
+        fputcsv($fh, [$title], ';');
+        fputcsv($fh, ['Periode', $start->format('d M Y') . ' s/d ' . $end->format('d M Y')], ';');
+        fputcsv($fh, ['Diekspor pada', now()->format('d M Y H:i') . ' WIB'], ';');
+        fputcsv($fh, ['Basis Data', 'Transaksi Terealisasi (Paid, Renting, Completed) berdasarkan paid_at'], ';');
+        fputcsv($fh, [], ';');
+
+        fputcsv($fh, ['RINGKASAN KEUANGAN'], ';');
+        fputcsv($fh, ['Indikator', 'Nilai'], ';');
+        fputcsv($fh, ['Jumlah Transaksi', $trxCount], ';');
+        fputcsv($fh, ['Gross Revenue (Rp)', round($grossTotal)], ';');
+        fputcsv($fh, ['Total Diskon (Rp)', round($discountTotal)], ';');
+        fputcsv($fh, ['Total Denda (Rp)', round($dendaTotal)], ';');
+        fputcsv($fh, ['Total Komisi Affiliate (Rp)', round($commissionTotal)], ';');
+        fputcsv($fh, ['Net Income (Rp)', round($netIncome)], ';');
+        fputcsv($fh, ['Rata-rata Order / AOV (Rp)', round($aov)], ';');
+        fputcsv($fh, [], ';');
+
+        // 2. Payment Method Breakdown
+        fputcsv($fh, ['RINGKASAN METODE PEMBAYARAN'], ';');
+        fputcsv($fh, ['Metode', 'Jumlah Trx', 'Total (Rp)'], ';');
+        foreach ($paymentGroups as $method => $row) {
+            fputcsv($fh, [$method, $row['count'], round($row['total'])], ';');
+        }
+        fputcsv($fh, [], ';');
+
+        // 3. Optional Monthly Breakdown (for Yearly Recap)
+        if ($includeMonthlyBreakdown) {
+            fputcsv($fh, ['REKAP PER BULAN'], ';');
+            fputcsv($fh, ['Bulan', 'Jumlah Trx', 'Gross Revenue (Rp)', 'Komisi (Rp)', 'Net Income (Rp)'], ';');
+            for ($m = 1; $m <= 12; $m++) {
+                $mStart = Carbon::create($start->year, $m, 1)->startOfDay();
+                $mEnd = $mStart->copy()->endOfMonth()->endOfDay();
+                $mRentals = $rentals->filter(fn ($r) => $r->paid_at && $r->paid_at->between($mStart, $mEnd));
+                $mGross = (float) $mRentals->sum('grand_total');
+                $mComm = (float) $mRentals->sum(fn ($r) => $r->commissions->sum('amount'));
+                fputcsv($fh, [
+                    $mStart->locale('id')->translatedFormat('F Y'),
+                    $mRentals->count(),
+                    round($mGross),
+                    round($mComm),
+                    round($mGross - $mComm),
+                ], ';');
+            }
+            fputcsv($fh, [], ';');
+        }
+
+        // 4. Full Transaction List
+        fputcsv($fh, ['RINCIAN TRANSAKSI'], ';');
+        $this->writeBreakdownRows($fh, $rentals);
+
+        rewind($fh);
+        $csv = stream_get_contents($fh);
+        fclose($fh);
+
+        return $csv;
+    }
+
+    /**
+     * Generate CSV content for the currently filtered Net Income Breakdown table.
+     */
+    public function buildBreakdownCsv(string $startDate, string $endDate, string $search = ''): string
+    {
+        $rentals = $this->breakdownQuery($startDate, $endDate, $search)
+            ->orderByDesc('paid_at')
+            ->get();
+
+        $fh = fopen('php://temp', 'r+');
+        fwrite($fh, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+        fputcsv($fh, ['BREAKDOWN TRANSAKSI NET INCOME'], ';');
+        fputcsv($fh, ['Periode', $startDate . ' s/d ' . $endDate], ';');
+        if (trim($search) !== '') {
+            fputcsv($fh, ['Filter Pencarian', trim($search)], ';');
+        }
+        fputcsv($fh, ['Jumlah Transaksi', $rentals->count()], ';');
+        fputcsv($fh, ['Total Gross (Rp)', round((float) $rentals->sum('grand_total'))], ';');
+        fputcsv($fh, ['Total Komisi (Rp)', round((float) $rentals->sum(fn ($r) => $r->commissions->sum('amount')))], ';');
+        fputcsv($fh, ['Total Net (Rp)', round((float) $rentals->sum('grand_total') - (float) $rentals->sum(fn ($r) => $r->commissions->sum('amount')))], ';');
+        fputcsv($fh, [], ';');
+
+        $this->writeBreakdownRows($fh, $rentals);
+
+        rewind($fh);
+        $csv = stream_get_contents($fh);
+        fclose($fh);
+
+        return $csv;
+    }
+
+    private function writeBreakdownRows($fh, $rentals): void
+    {
+        fputcsv($fh, [
+            'KODE BOOKING',
+            'WAKTU BAYAR',
+            'PELANGGAN',
+            'WHATSAPP',
+            'UNIT SEWA',
+            'WAKTU MULAI',
+            'WAKTU SELESAI',
+            'DURASI (JAM)',
+            'METODE',
+            'STATUS',
+            'SUBTOTAL (RP)',
+            'DISKON (RP)',
+            'KODE UNIK (RP)',
+            'DENDA OVERDUE (RP)',
+            'DENDA RUSAK (RP)',
+            'GRAND TOTAL (RP)',
+            'KOMISI AFFILIATE (RP)',
+            'NET INCOME (RP)',
+            'AFFILIATOR',
+            'PROMO',
+        ], ';');
+
+        foreach ($rentals as $r) {
+            $unitNames = $r->units->map(fn ($u) => trim($u->seri . ' ' . ($u->memori ? $u->memori . 'GB' : '')))->implode(', ');
+            $comm = (float) $r->commissions->sum('amount');
+            $durasi = ($r->waktu_mulai && $r->waktu_selesai)
+                ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
+                : 0;
+
+            fputcsv($fh, [
+                $r->booking_code ?? ('#' . $r->id),
+                $r->paid_at ? $r->paid_at->format('d/m/Y H:i') : '-',
+                $r->nama,
+                "'" . ($r->no_wa ?? '-'),
+                $unitNames ?: ('Unit #' . $r->unit_id),
+                $r->waktu_mulai ? $r->waktu_mulai->format('d/m/Y H:i') : '-',
+                $r->waktu_selesai ? $r->waktu_selesai->format('d/m/Y H:i') : '-',
+                $durasi,
+                strtoupper($r->metode_pembayaran ?: 'QRIS'),
+                strtoupper($r->status),
+                round((float) $r->subtotal_harga),
+                round((float) $r->potongan_diskon),
+                round((float) $r->kode_unik_pembayaran),
+                round((float) ($r->denda ?? 0)),
+                round((float) ($r->denda_kerusakan ?? 0)),
+                round((float) $r->grand_total),
+                round($comm),
+                round((float) $r->grand_total - $comm),
+                $r->affiliator->name ?? '-',
+                $r->applied_promo_name ?? '-',
+            ], ';');
+        }
+    }
 }

@@ -552,12 +552,12 @@
         </div>
     </div>
 
-    <!-- 7. Report Export Section -->
+    <!-- 7. Report Export Section (Excel / CSV Recap) -->
     <div id="report-engine" class="admin-card rounded-xl overflow-hidden mb-5">
         <div class="px-4 sm:px-5 py-3.5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h3 class="text-xs font-semibold text-foreground">Export Engine · Analytic Performance Reports</h3>
-                <p class="text-[11px] text-muted-foreground mt-0.5">Generate PDF analytics bulanan atau tahunan yang tervalidasi.</p>
+                <h3 class="text-xs font-semibold text-foreground">Export Rekap Excel (.CSV)</h3>
+                <p class="text-[11px] text-muted-foreground mt-0.5">Rekap lengkap bulanan & tahunan (ringkasan keuangan, metode bayar, dan seluruh transaksi terealisasi).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <div class="bg-background border border-border rounded-lg p-0.5 flex items-center gap-1">
@@ -575,10 +575,10 @@
                         @endforeach
                     </select>
                 </div>
-                <button wire:click="generateMonthlyReport" wire:loading.attr="disabled"
-                    class="h-9 px-4 bg-primary hover:opacity-90 text-primary-foreground rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-                    <span wire:loading.remove wire:target="generateMonthlyReport">Monthly PDF</span>
-                    <span wire:loading wire:target="generateMonthlyReport">Generating...</span>
+                <button wire:click="exportMonthlyExcel" wire:loading.attr="disabled"
+                    class="h-9 px-4 bg-primary hover:opacity-90 text-primary-foreground rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                    <span wire:loading.remove wire:target="exportMonthlyExcel">Rekap Bulanan</span>
+                    <span wire:loading wire:target="exportMonthlyExcel">Menyiapkan...</span>
                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                         <polyline points="7 10 12 15 17 10" />
@@ -591,13 +591,13 @@
         <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h4 class="text-xs font-semibold text-foreground">Annual Review {{ $heatmapYear }}</h4>
-                    <p class="text-[11px] text-muted-foreground mt-0.5">Ringkasan finansial & performa unit setahun penuh.</p>
+                    <h4 class="text-xs font-semibold text-foreground">Rekap Tahunan {{ $heatmapYear }}</h4>
+                    <p class="text-[11px] text-muted-foreground mt-0.5">Ringkasan per bulan Jan–Des, metode bayar, dan seluruh rincian transaksi.</p>
                 </div>
-                <button wire:click="generateYearlyReport" wire:loading.attr="disabled"
-                    class="h-8 px-3.5 shrink-0 admin-card-active hover:bg-muted rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-                    <span wire:loading.remove wire:target="generateYearlyReport">Download PDF</span>
-                    <span wire:loading wire:target="generateYearlyReport">Wait...</span>
+                <button wire:click="exportYearlyExcel" wire:loading.attr="disabled"
+                    class="h-8 px-3.5 shrink-0 admin-card-active hover:bg-muted rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                    <span wire:loading.remove wire:target="exportYearlyExcel">Download Excel</span>
+                    <span wire:loading wire:target="exportYearlyExcel">Menyiapkan...</span>
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                         <polyline points="7 10 12 15 17 10" />
@@ -613,9 +613,9 @@
                     </svg>
                 </div>
                 <div>
-                    <h4 class="text-xs font-semibold text-foreground">Verified Insights</h4>
+                    <h4 class="text-xs font-semibold text-foreground">Format Excel / Numbers</h4>
                     <p class="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                        Data diaudit langsung terhadap transaksi sistem yang sudah tervalidasi.
+                        File `.csv` UTF-8 siap dibuka langsung di Microsoft Excel, Apple Numbers, atau Google Sheets.
                     </p>
                 </div>
             </div>
@@ -637,16 +637,26 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2">
                 <div class="relative flex-1 sm:flex-none">
                     <input type="text" wire:model.live.debounce.300ms="breakdownSearch"
                         placeholder="Cari pelanggan, booking..."
-                        class="h-8 pl-8 pr-3 text-xs rounded-lg bg-background border border-border focus:ring-1 focus:ring-primary text-foreground w-full sm:w-56 outline-none placeholder:text-muted-foreground/70">
+                        class="h-8 pl-8 pr-3 text-xs rounded-lg bg-background border border-border focus:ring-1 focus:ring-primary text-foreground w-full sm:w-52 outline-none placeholder:text-muted-foreground/70">
                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
                         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
                     </svg>
                 </div>
-                <div class="hidden sm:flex flex-col text-right shrink-0">
+                <button wire:click="exportBreakdownExcel" wire:loading.attr="disabled"
+                    class="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" x2="12" y1="15" y2="3" />
+                    </svg>
+                    <span wire:loading.remove wire:target="exportBreakdownExcel">Export</span>
+                    <span wire:loading wire:target="exportBreakdownExcel">...</span>
+                </button>
+                <div class="hidden sm:flex flex-col text-right shrink-0 pl-1">
                     <span class="text-[10px] text-muted-foreground">Total Gross</span>
                     <span class="text-xs font-semibold text-emerald-500 tabular-nums">
                         Rp{{ number_format($breakdownGrossTotal, 0, ',', '.') }}

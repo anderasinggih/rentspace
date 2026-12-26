@@ -126,21 +126,11 @@ class Dashboard extends Component
         );
 
         // Breakdown Transactions aligned with Net Income Analysis (paid_at & realized statuses)
-        $start = Carbon::parse($this->startDate)->startOfDay();
-        $end = Carbon::parse($this->endDate)->endOfDay();
-
-        $breakdownQuery = $analytics->realizedQuery($start, $end)
-            ->with(['units' => fn ($q) => $q->withTrashed(), 'commissions']);
-
-        if (!empty($this->breakdownSearch)) {
-            $s = trim($this->breakdownSearch);
-            $breakdownQuery->where(function ($q) use ($s) {
-                $q->where('nama', 'like', "%{$s}%")
-                    ->orWhere('booking_code', 'like', "%{$s}%")
-                    ->orWhere('no_wa', 'like', "%{$s}%")
-                    ->orWhere('metode_pembayaran', 'like', "%{$s}%");
-            });
-        }
+        $breakdownQuery = $analytics->breakdownQuery(
+            $this->startDate,
+            $this->endDate,
+            (string) $this->breakdownSearch
+        );
 
         $data['breakdownRentals'] = (clone $breakdownQuery)->orderByDesc('paid_at')->paginate(10);
         $data['breakdownTotalCount'] = (clone $breakdownQuery)->count();
@@ -149,18 +139,54 @@ class Dashboard extends Component
         return view('livewire.admin.dashboard', $data)->layout('layouts.admin');
     }
 
-    public function generateYearlyReport()
+    public function exportMonthlyExcel(DashboardAnalyticsService $analytics)
     {
-        return redirect()->route('admin.report.yearly', [
-            'year' => $this->heatmapYear ?? date('Y'),
+        $month = max(1, min(12, (int) ($this->reportMonth ?? date('m'))));
+        $year = (int) ($this->reportYear ?? date('Y'));
+        $start = Carbon::create($year, $month, 1)->startOfDay();
+        $end = $start->copy()->endOfMonth()->endOfDay();
+
+        $title = 'REKAP BULANAN - ' . strtoupper($start->locale('id')->translatedFormat('F Y'));
+        $csv = $analytics->buildRecapCsv($title, $start, $end, false);
+        $filename = 'rekap_bulanan_' . $start->format('Y_m') . '.csv';
+
+        return response()->streamDownload(function () use ($csv) {
+            echo $csv;
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 
-    public function generateMonthlyReport()
+    public function exportYearlyExcel(DashboardAnalyticsService $analytics)
     {
-        return redirect()->route('admin.report.monthly', [
-            'month' => $this->reportMonth ?? date('m'),
-            'year' => $this->reportYear ?? date('Y'),
+        $year = (int) ($this->heatmapYear ?? date('Y'));
+        $start = Carbon::create($year, 1, 1)->startOfDay();
+        $end = Carbon::create($year, 12, 31)->endOfDay();
+
+        $title = 'REKAP TAHUNAN - ' . $year;
+        $csv = $analytics->buildRecapCsv($title, $start, $end, true);
+        $filename = 'rekap_tahunan_' . $year . '.csv';
+
+        return response()->streamDownload(function () use ($csv) {
+            echo $csv;
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function exportBreakdownExcel(DashboardAnalyticsService $analytics)
+    {
+        $csv = $analytics->buildBreakdownCsv(
+            $this->startDate,
+            $this->endDate,
+            (string) $this->breakdownSearch
+        );
+        $filename = 'breakdown_transaksi_' . $this->startDate . '_' . $this->endDate . '.csv';
+
+        return response()->streamDownload(function () use ($csv) {
+            echo $csv;
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 }
