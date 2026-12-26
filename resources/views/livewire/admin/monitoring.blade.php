@@ -7,6 +7,28 @@
                 display: none !important;
             }
         }
+
+        /* Subtle status-colored pulse for overdue & soon-due accordions */
+        @keyframes pulse-rose {
+            0%, 100% { border-color: rgba(244, 63, 94, 0.35); background-color: var(--card); }
+            50% { border-color: rgba(244, 63, 94, 0.95); background-color: rgba(244, 63, 94, 0.10); }
+        }
+        @keyframes pulse-emerald {
+            0%, 100% { border-color: rgba(16, 185, 129, 0.35); background-color: var(--card); }
+            50% { border-color: rgba(16, 185, 129, 0.9); background-color: rgba(16, 185, 129, 0.09); }
+        }
+        @keyframes pulse-sky {
+            0%, 100% { border-color: rgba(14, 165, 233, 0.35); background-color: var(--card); }
+            50% { border-color: rgba(14, 165, 233, 0.9); background-color: rgba(14, 165, 233, 0.09); }
+        }
+        @keyframes pulse-amber {
+            0%, 100% { border-color: rgba(245, 158, 11, 0.35); background-color: var(--card); }
+            50% { border-color: rgba(245, 158, 11, 0.9); background-color: rgba(245, 158, 11, 0.09); }
+        }
+        .pulse-rose { animation: pulse-rose 1.6s ease-in-out infinite; }
+        .pulse-emerald { animation: pulse-emerald 1.8s ease-in-out infinite; }
+        .pulse-sky { animation: pulse-sky 1.8s ease-in-out infinite; }
+        .pulse-amber { animation: pulse-amber 1.8s ease-in-out infinite; }
     </style>
 
     @if (session()->has('message'))
@@ -17,15 +39,10 @@
     @endif
 
     <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
             <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Monitoring</h1>
-            <p class="text-xs text-muted-foreground mt-0.5">Timeline kotak per unit aktif · {{ $rangeLabel }}</p>
-        </div>
-
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-muted border border-border w-fit">
-            <span class="px-3 py-1 text-xs font-medium rounded-lg bg-card text-foreground border border-border">Monitor</span>
-            <a href="{{ route('admin.radar') }}" class="px-3 py-1 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground transition">Radar</a>
+            <p class="text-xs text-muted-foreground mt-0.5">Timeline unit aktif · {{ $rangeLabel }}</p>
         </div>
     </div>
 
@@ -221,9 +238,13 @@
 
             <div class="space-y-2">
                 @forelse($activeRentals as $rental)
-                    @php $isOverdue = $rental->waktu_selesai->isPast(); @endphp
+                    @php
+                        $isOverdue = $rental->waktu_selesai->isPast();
+                        $isEndingSoon = !$isOverdue && $rental->waktu_selesai->lte(now()->addHours(6));
+                        $pulseClass = $isOverdue ? 'pulse-rose' : ($isEndingSoon ? 'pulse-emerald' : '');
+                    @endphp
                     <div x-data="{ expanded: false }"
-                         class="lvn-card overflow-hidden transition-colors {{ $isOverdue ? 'border-rose-500/40' : '' }}">
+                         class="lvn-card overflow-hidden transition-colors {{ $pulseClass }}">
                         <!-- Accordion Header -->
                         <div @click="expanded = !expanded"
                              class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/30 transition">
@@ -394,7 +415,13 @@
 
             <div class="space-y-2">
                 @forelse($upcomingRentals as $rental)
-                    <div x-data="{ expanded: false }" class="lvn-card overflow-hidden">
+                    @php
+                        $isStartingSoon = $rental->waktu_mulai->lte(now()->addHours(6));
+                        $upcomingPulseClass = $isStartingSoon
+                            ? ($rental->status === 'paid' ? 'pulse-sky' : 'pulse-amber')
+                            : '';
+                    @endphp
+                    <div x-data="{ expanded: false }" class="lvn-card overflow-hidden {{ $upcomingPulseClass }}">
                         <!-- Accordion Header -->
                         <div @click="expanded = !expanded"
                              class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/30 transition">

@@ -237,7 +237,7 @@
          x-transition:leave-end="opacity-0 translate-y-2 scale-95"
          x-cloak
          class="md:hidden fixed left-3 right-3 max-w-[366px] mx-auto z-40 apple-floating-glass rounded-2xl border border-border shadow-xl overflow-hidden"
-         style="bottom: calc(70px + env(safe-area-inset-bottom, 0px));">
+         style="bottom: calc(66px + env(safe-area-inset-bottom, 0px));">
 
         <div class="flex justify-center pt-2 pb-1">
             <div class="w-8 h-1 rounded-full bg-foreground/20"></div>
@@ -319,8 +319,8 @@
     <!-- ========================================================== -->
     <!-- MOBILE FLOATING BOTTOM DOCK (< md, LVN Cloud Style)        -->
     <!-- ========================================================== -->
-    <div class="md:hidden fixed inset-x-0 z-50 px-4 pointer-events-none"
-         style="bottom: max(6px, env(safe-area-inset-bottom, 0px));">
+    <div class="md:hidden fixed inset-x-0 z-50 px-3 pointer-events-none"
+         style="bottom: max(2px, env(safe-area-inset-bottom, 0px));">
         <nav aria-label="Mobile Navigation"
              class="pointer-events-auto mx-auto max-w-[366px] h-[60px] p-[5px] rounded-full apple-floating-glass grid grid-cols-5 items-center select-none">
             <a href="{{ route('admin.dashboard') }}" wire:navigate
