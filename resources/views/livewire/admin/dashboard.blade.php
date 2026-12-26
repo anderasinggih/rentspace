@@ -853,7 +853,7 @@
                         crosshair: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',
                         tooltip: isDark ? 'dark' : 'light',
                         label: isDark ? '#71717a' : '#86868b',
-                        bg: isDark ? '#161617' : '#ffffff'
+                        bg: isDark ? '#050507' : '#ffffff'
                     };
                 };
 
