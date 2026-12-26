@@ -141,7 +141,7 @@
                             @elseif($trx->status === 'completed')
                                 <x-ui.badge variant="green" class="text-[10px] px-1.5 py-0">Completed</x-ui.badge>
                             @else
-                                <x-ui.badge variant="red" class="text-[10px] px-1.5 py-0">Cancel</x-ui.badge>
+                                <x-ui.badge variant="red" class="text-[10px] px-1.5 py-0">Cancelled</x-ui.badge>
                             @endif
                         </div>
                     </div>
@@ -160,7 +160,7 @@
                             </span>
                             @if($isLate)
                                 <span class="px-1 py-0.2 rounded text-[9px] font-bold bg-destructive/15 text-destructive border border-destructive/20 shrink-0">
-                                    Telat
+                                    Overdue
                                 </span>
                             @endif
                         </div>
@@ -353,7 +353,7 @@
                                                 </div>
                                                 @if($isLate)
                                                     <span class="inline-flex items-center w-fit px-1.5 py-0.5 rounded text-[10px] font-bold bg-destructive/15 text-destructive border border-destructive/20">
-                                                        Terlambat
+                                                        Overdue
                                                     </span>
                                                 @endif
                                             </div>
@@ -375,7 +375,7 @@
                                                     @elseif($trx->status === 'completed')
                                                         <x-ui.badge variant="green" class="text-[10px] px-1.5 py-0">Completed</x-ui.badge>
                                                     @else
-                                                        <x-ui.badge variant="red" class="text-[10px] px-1.5 py-0">Cancel</x-ui.badge>
+                                                        <x-ui.badge variant="red" class="text-[10px] px-1.5 py-0">Cancelled</x-ui.badge>
                                                     @endif
 
                                                     <span class="text-[10px] text-muted-foreground uppercase font-mono">

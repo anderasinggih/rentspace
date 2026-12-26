@@ -112,7 +112,7 @@
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Renting</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Paid</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Pending</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Telat</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Overdue</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-400"></span>Selesai</span>
             </div>
         </div>
@@ -251,7 +251,7 @@
                                         {{ $rental->units->pluck('seri')->join(', ') ?: 'Unit' }}
                                     </span>
                                     @if($isOverdue)
-                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/15 text-rose-500">Telat</span>
+                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/15 text-rose-500">Overdue</span>
                                     @endif
                                 </div>
                                 <p class="text-[11px] text-muted-foreground mt-1 truncate">
@@ -282,7 +282,7 @@
                                         }
                                      }"
                                      x-init="update(); setInterval(() => update(), 60000)">
-                                    <p class="text-[10px] text-muted-foreground leading-none">{{ $isOverdue ? 'Telat' : 'Sisa' }}</p>
+                                    <p class="text-[10px] text-muted-foreground leading-none">{{ $isOverdue ? 'Overdue' : 'Sisa' }}</p>
                                     <p x-text="timeLeft" class="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5 {{ $isOverdue ? 'text-rose-500' : 'text-emerald-500' }}"></p>
                                 </div>
                             </div>
@@ -684,13 +684,13 @@
             </div>
 
             <div class="p-3 rounded-xl border flex items-center justify-between {{ $isOverdue ? 'border-rose-500/30 bg-rose-500/10 text-rose-500' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500' }}">
-                <span class="text-xs font-medium">{{ $isOverdue ? 'Terlambat' : 'Sisa Waktu' }}</span>
+                <span class="text-xs font-medium">{{ $isOverdue ? 'Overdue' : 'Sisa Waktu' }}</span>
                 <span class="text-sm font-semibold tabular-nums">{{ $lateDurationText }}</span>
             </div>
 
             <div class="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                    <label class="block text-[11px] text-muted-foreground mb-1">Denda Telat</label>
+                    <label class="block text-[11px] text-muted-foreground mb-1">Denda Overdue</label>
                     <input type="number" wire:model.live="dendaAmount" min="0"
                         class="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary">
                 </div>
