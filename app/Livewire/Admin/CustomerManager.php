@@ -49,13 +49,15 @@ class CustomerManager extends Component
 
     public function render()
     {
-        // Query to get unique customers based on No. WA using the latest booking data
-        $customersQuery = Rental::selectRaw('
-                no_wa, 
-                SUBSTRING_INDEX(GROUP_CONCAT(nama ORDER BY id DESC SEPARATOR "|||"), "|||", 1) as nama, 
-                COUNT(id) as total_orders, 
-                SUM(grand_total) as ltv, 
-                MAX(created_at) as last_order
+        // Query unique customers based on No. WA using REALIZED rentals (matches Dashboard)
+        $realizedStatuses = \App\Services\DashboardAnalyticsService::REALIZED_STATUSES;
+        $customersQuery = Rental::whereIn('status', $realizedStatuses)
+            ->selectRaw('
+                no_wa,
+                SUBSTRING_INDEX(GROUP_CONCAT(nama ORDER BY id DESC SEPARATOR "|||"), "|||", 1) as nama,
+                COUNT(id) as total_orders,
+                SUM(grand_total) as ltv,
+                MAX(COALESCE(paid_at, created_at)) as last_order
             ')
             ->where(function($q) {
                 $q->where('nama', 'like', '%' . $this->search . '%')
@@ -74,20 +76,22 @@ class CustomerManager extends Component
                 ->orderByDesc('created_at')
                 ->get();
 
+            $realizedDetails = $customerDetails->whereIn('status', $realizedStatuses);
+
             // Calculate Behavioral Insights
             $units = [];
-            foreach($customerDetails as $r) {
+            foreach($realizedDetails as $r) {
                 foreach($r->units as $u) {
                     $units[$u->seri] = ($units[$u->seri] ?? 0) + 1;
                 }
             }
             arsort($units);
-            
+
             $customerInsights = [
                 'fav_unit' => array_key_first($units) ?? '-',
                 'member_since' => $customerDetails->last()->created_at,
-                'avg_transaction' => $customerDetails->avg('grand_total'),
-                'total_rentals' => $customerDetails->count(),
+                'avg_transaction' => $realizedDetails->count() > 0 ? $realizedDetails->avg('grand_total') : 0,
+                'total_rentals' => $realizedDetails->count(),
                 'last_rental' => $customerDetails->first()->created_at,
                 'address' => $customerDetails->first()->alamat ?? '-',
                 'sosmed' => $customerDetails->first()->sosial_media ?? '-',

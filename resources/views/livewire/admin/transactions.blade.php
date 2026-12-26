@@ -108,15 +108,15 @@
         </div>
 
         <div class="mt-4 flow-root">
-        {{-- MOBILE VIEW: Compact List Cards (< md) --}}
-        <div class="block md:hidden space-y-2 mb-4">
+        {{-- MOBILE VIEW: Flat Seamless List (< md, no bulky containers) --}}
+        <div class="block md:hidden divide-y divide-border mb-4">
             @forelse ($transactions as $trx)
                 @php
                     $tolerance = $lateTolerance ?? 60;
                     $isLate = ($trx->status === 'renting' && \Carbon\Carbon::parse($trx->waktu_selesai)->addMinutes($tolerance) < now());
                 @endphp
                 <div wire:click="openInspect({{ $trx->id }})"
-                    class="bg-card border border-border/80 rounded-xl p-2.5 shadow-2xs hover:border-border transition-all cursor-pointer {{ $trx->status === 'cancelled' ? 'opacity-60' : '' }}">
+                    class="py-2.5 transition-colors cursor-pointer active:bg-muted/30 {{ $trx->status === 'cancelled' ? 'opacity-55' : '' }}">
                     
                     {{-- Baris 1: Nama Pelanggan, Booking Code, Badge Status --}}
                     <div class="flex items-center justify-between gap-1.5 mb-1">
@@ -170,7 +170,7 @@
                     </div>
 
                     {{-- Baris 3: Total Bayar & Aksi Cepat --}}
-                    <div class="flex items-center justify-between pt-1.5 border-t border-border/60 gap-2">
+                    <div class="flex items-center justify-between pt-1 gap-2">
                         <div>
                             <div class="font-bold text-foreground text-xs sm:text-sm leading-none">
                                 Rp {{ number_format($trx->grand_total, 0, ',', '.') }}
@@ -484,57 +484,39 @@
                             </tbody>
                         </table>
                     </div>
-                    
-                    <div class="mt-8 flex items-center justify-between gap-4 px-2">
-                        <div class="flex items-center gap-3">
-                            <label for="perPage" class="text-xs font-bold text-muted-foreground uppercase tracking-widest leading-none">Rows per page</label>
-                            <div class="relative">
-                                <select wire:model.live="perPage" id="perPage"
-                                    class="h-9 w-20 appearance-none rounded-md border border-input bg-background pl-3 pr-8 text-sm font-bold shadow-sm focus:outline-none focus:ring-1 focus:ring-primary transition-all">
-                                    <option value="10">10</option>
-                                    <option value="25">25</option>
-                                    <option value="50">50</option>
-                                    <option value="100">100</option>
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                                </div>
-                            </div>
-                        </div>
+                </div>
 
-                        <div class="flex items-center gap-2">
-                            {{-- Previous Page --}}
-                            @if ($transactions->onFirstPage())
-                                <button class="h-9 w-9 flex items-center justify-center rounded-md border border-input bg-background opacity-50 cursor-not-allowed text-muted-foreground shadow-sm" disabled>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                                </button>
-                            @else
-                                <button wire:click="previousPage" wire:loading.attr="disabled"
-                                    class="h-9 w-9 flex items-center justify-center rounded-md border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-all">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                                </button>
-                            @endif
-
-                            <div class="flex items-center gap-1.5 px-3">
-                                <span class="text-xs font-black text-foreground">{{ $transactions->currentPage() }}</span>
-                                <span class="text-xs font-medium text-muted-foreground/50">/</span>
-                                <span class="text-xs font-bold text-muted-foreground">{{ $transactions->lastPage() }}</span>
-                            </div>
-
-                            {{-- Next Page --}}
-                            @if ($transactions->hasMorePages())
-                                <button wire:click="nextPage" wire:loading.attr="disabled"
-                                    class="h-9 w-9 flex items-center justify-center rounded-md border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-all">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                                </button>
-                            @else
-                                <button class="h-9 w-9 flex items-center justify-center rounded-md border border-input bg-background opacity-50 cursor-not-allowed text-muted-foreground shadow-sm" disabled>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                                </button>
-                            @endif
-                        </div>
+                {{-- PAGINATION: Visible on BOTH Mobile & Desktop --}}
+                <div class="mt-4 pt-3 border-t border-border flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="perPage" class="text-[11px] font-medium text-muted-foreground">Rows</label>
+                        <select wire:model.live="perPage" id="perPage"
+                            class="h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <span class="hidden sm:inline text-[11px] text-muted-foreground tabular-nums">
+                            {{ $transactions->firstItem() ?? 0 }}–{{ $transactions->lastItem() ?? 0 }} / {{ $transactions->total() }}
+                        </span>
                     </div>
 
+                    <div class="flex items-center gap-1.5">
+                        <button wire:click="previousPage" wire:loading.attr="disabled" @disabled($transactions->onFirstPage())
+                            class="h-8 w-8 flex items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+
+                        <span class="px-2 text-xs font-medium tabular-nums text-foreground">
+                            {{ $transactions->currentPage() }} <span class="text-muted-foreground">/ {{ $transactions->lastPage() }}</span>
+                        </span>
+
+                        <button wire:click="nextPage" wire:loading.attr="disabled" @disabled(!$transactions->hasMorePages())
+                            class="h-8 w-8 flex items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </div>
                 </div>
         </div>
     </div>

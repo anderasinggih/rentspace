@@ -247,6 +247,36 @@
                         </div>
                     </div>
 
+                    <!-- Rincian Transaksi Terkait (Nominal, Denda, Status) -->
+                    @if($selectedLog->target instanceof \App\Models\Rental)
+                        @php $t = $selectedLog->target; @endphp
+                        <div class="space-y-2 pt-2 border-t border-border/60 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Data Transaksi Terkait</span>
+                                <a href="{{ route('admin.transactions', ['search' => $t->booking_code]) }}" wire:navigate
+                                   class="text-[11px] font-medium text-primary hover:underline">Buka Transaksi ↗</a>
+                            </div>
+                            <div class="grid grid-cols-2 gap-y-2 gap-x-4">
+                                <div>
+                                    <span class="text-[10px] text-muted-foreground">Booking & Penyewa</span>
+                                    <p class="font-semibold text-foreground">{{ $t->nama }}</p>
+                                    <p class="text-[10px] text-muted-foreground tabular-nums">{{ $t->booking_code }}</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[10px] text-muted-foreground">Nominal Total</span>
+                                    <p class="text-sm font-semibold text-primary tabular-nums">Rp {{ number_format($t->grand_total, 0, ',', '.') }}</p>
+                                    <p class="text-[10px] text-muted-foreground uppercase">{{ $t->metode_pembayaran ?: 'QRIS' }} · {{ $t->status }}</p>
+                                </div>
+                                @if(($t->denda ?? 0) > 0 || ($t->denda_kerusakan ?? 0) > 0)
+                                    <div class="col-span-2 flex items-center justify-between pt-1.5 border-t border-border/50 text-[11px]">
+                                        <span class="text-rose-500 font-medium">Denda Overdue / Kerusakan</span>
+                                        <span class="font-semibold text-rose-500 tabular-nums">Rp {{ number_format(($t->denda ?? 0) + ($t->denda_kerusakan ?? 0), 0, ',', '.') }}</span>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
                     <!-- Perbandingan Data (Hanya yang Berubah) -->
                     @if($selectedLog->has_changes)
                         <div class="space-y-2 pt-2">
