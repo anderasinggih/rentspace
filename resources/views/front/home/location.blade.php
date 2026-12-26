@@ -26,7 +26,7 @@
         </a>
     </div>
 
-    <div class="relative rounded-2xl overflow-hidden border border-border bg-muted shadow-sm">
+    <div class="relative rounded-2xl overflow-hidden border border-border bg-card shadow-md">
         <div id="rentspace-location-map"
              data-lat="{{ $mapLat }}"
              data-lng="{{ $mapLng }}"

@@ -85,13 +85,6 @@
         'closestActiveRental' => $closestActiveRental
     ])
 
-    {{-- Stats Counters --}}
-    @include('front.home.stats', [
-        'statsTotalRentals' => $statsTotalRentals,
-        'statsTotalUsers' => $statsTotalUsers,
-        'statsTotalHours' => $statsTotalHours
-    ])
-
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 w-full">
         {{-- Customer Session / Status Banner --}}
         @include('front.home.customer-session', [
@@ -102,14 +95,21 @@
             'customerTier' => $customerTier
         ])
 
+        {{-- Catalog & Pricing List (Primary for customers) --}}
+        @include('front.home.catalog')
+
         {{-- Active Promos --}}
         @include('front.home.promos')
 
         {{-- How To Order & Testimonials --}}
         @include('front.home.features')
 
-        {{-- Catalog & Pricing List --}}
-        @include('front.home.catalog')
+        {{-- Stats Counters --}}
+        @include('front.home.stats', [
+            'statsTotalRentals' => $statsTotalRentals,
+            'statsTotalUsers' => $statsTotalUsers,
+            'statsTotalHours' => $statsTotalHours
+        ])
 
         {{-- Store Location Map (Leaflet Satellite) --}}
         @include('front.home.location')

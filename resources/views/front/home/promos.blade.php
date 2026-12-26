@@ -14,15 +14,15 @@
 
 @if($promos->count() > 0)
     <div x-data="{ visible: false }" x-intersect.once="visible = true"
-        :class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-16'"
-        class="text-center mb-8 transition-all duration-1000 ease-out">
-        <h2 class="text-2xl font-extrabold tracking-tight text-foreground sm:text-4xl">Promo Spesial Aktif</h2>
-        <p class="mt-4 text-sm sm:text-base text-muted-foreground">Promo yang tersedia pada saat ini.</p>
+        :class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+        class="mt-14 mb-5 transition-all duration-500 ease-out">
+        <p class="text-[11px] font-bold uppercase tracking-widest text-primary mb-1">Penawaran</p>
+        <h2 class="text-[21px] sm:text-[34px] font-black tracking-tight text-foreground leading-tight">Promo Aktif</h2>
     </div>
 
     <div x-data="{ expandedPromo: false, visible: false }" x-intersect.once="visible = true"
-        :class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'"
-        class="mt-8 mb-16 w-full transition-all duration-1000 delay-100 ease-out">
+        :class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'"
+        class="mb-12 w-full transition-all duration-500 delay-75 ease-out">
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             @foreach($promos as $promo)
@@ -33,7 +33,7 @@
                         'sm:hidden': !expandedPromo && {{ $loop->index }} >= 4,
                         'block': expandedPromo || {{ $loop->index }} < 2 
                     }"
-                    class="p-4 sm:p-5 bg-card text-card-foreground border border-border rounded-xl shadow-sm hover:border-emerald-500/50 hover:shadow-md transition-all duration-200 group relative overflow-hidden">
+                    class="p-4 sm:p-5 bg-card text-card-foreground border border-border rounded-2xl shadow-md hover:border-emerald-500/50 hover:shadow-lg transition-all duration-200 group relative overflow-hidden">
                     
                     <div class="relative z-10 flex items-start gap-4">
                         <div class="flex-1">

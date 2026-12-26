@@ -1,14 +1,5 @@
 {{-- Hero Section (Apple / Ziggs Minimalist Showcase Design) --}}
-<section class="relative w-full pt-12 pb-6 sm:pt-20 sm:pb-10 overflow-hidden text-foreground">
-    {{-- Dynamic Greeting Badge (Top Position) --}}
-    @if(\App\Models\Setting::getVal('is_greeting_active', '1') == '1')
-        <div class="w-full flex justify-center mb-6 px-4">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary/80 border border-border text-foreground/80 shadow-xs">
-                <span class="inline-block w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                <p class="text-xs font-medium tracking-normal">{{ $greeting }}</p>
-            </div>
-        </div>
-    @endif
+<section class="relative w-full pt-6 pb-4 sm:pt-12 sm:pb-6 overflow-hidden text-foreground">
 
     <!-- Hero Text Content -->
     <div class="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
@@ -72,30 +63,28 @@
         @php
             $cityName = \App\Models\Setting::getVal('city_name', 'Purwokerto');
         @endphp
-        <div class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-xs font-semibold text-primary mb-6 shadow-xs tracking-wide uppercase">
+        <div class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-[11px] font-bold text-primary mb-4 shadow-sm tracking-widest uppercase">
             <span>{{ config('app.name', 'RENT SPACE') }} {{ $cityName }}</span>
         </div>
 
         {{-- Main Headline --}}
-        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground leading-[1.12]">
-            {!! nl2br(e(\App\Models\Setting::getVal('home_title', "Sewa iPhone Impian Anda Lebih Mudah & Cepat"))) !!}
+        <h1 class="text-[34px] sm:text-5xl font-black tracking-tight text-foreground leading-[1.12]">
+            {!! nl2br(e(\App\Models\Setting::getVal('home_title', "Sewa iPhone {$cityName}"))) !!}
         </h1>
 
         {{-- Subdescription --}}
-        <p class="mt-4 sm:mt-6 text-sm sm:text-lg leading-relaxed text-muted-foreground font-normal max-w-2xl">
-            {{ \App\Models\Setting::getVal('home_description', 'Pilihan terbaik untuk merasakan pengalaman menggunakan produk Apple original tanpa harus membeli baru. Bebas atur jadwal sewa, harga bersahabat, tanpa syarat ribet!') }}
+        <p class="mt-3 sm:mt-4 text-[13px] sm:text-[16px] leading-relaxed text-muted-foreground font-normal max-w-xl">
+            {{ \App\Models\Setting::getVal('home_description', 'Cek stok live, harga transparan per 24 jam, booking instan.') }}
         </p>
 
-        {{-- CTA Buttons (Apple Style: Pill Buttons with System Blue & Clean WA) --}}
-        <div class="mt-8 flex flex-row items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto">
-            <!-- Button SEWA SEKARANG -->
+        {{-- CTA Buttons --}}
+        <div class="mt-6 flex flex-row items-center justify-center gap-3 w-full sm:w-auto">
             <a href="{{ route('public.booking') }}" wire:navigate
                 data-haptic="success"
-                class="inline-flex items-center justify-center rounded-full font-semibold transition-all bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm hover:shadow active:scale-[0.98] h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm tracking-normal">
+                class="inline-flex items-center justify-center rounded-full font-bold transition-all bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/25 hover:shadow-lg active:scale-[0.98] h-11 sm:h-12 px-7 sm:px-8 text-[13px] sm:text-[16px]">
                 Sewa Sekarang
             </a>
             
-            <!-- Button WHATSAPP -->
             @php
                 $adminWa = \App\Models\Setting::getVal('admin_wa', '6281229509087');
                 $adminWaClean = preg_replace('/[^0-9]/', '', $adminWa);
@@ -106,7 +95,7 @@
             <a href="https://wa.me/{{ $adminWaClean }}?text={{ urlencode('Halo kak, saya mau tanya rental iPhone di RentSpace.') }}"
                 target="_blank"
                 data-haptic="medium"
-                class="inline-flex items-center justify-center rounded-full font-semibold transition-all bg-[#25D366] hover:bg-[#20ba59] text-white shadow-sm hover:shadow active:scale-[0.98] h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm tracking-normal">
+                class="inline-flex items-center justify-center rounded-full font-bold transition-all bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 hover:shadow-lg active:scale-[0.98] h-11 sm:h-12 px-6 sm:px-7 text-[13px] sm:text-[16px]">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="mr-2 shrink-0"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
                 WhatsApp
             </a>
@@ -133,7 +122,7 @@
                 }, 5000);
             }
         }">
-        <div class="relative w-full aspect-[16/8] sm:aspect-[21/9] rounded-2xl sm:rounded-3xl border border-border bg-muted/40 shadow-sm overflow-hidden">
+        <div class="relative w-full aspect-[16/8] sm:aspect-[21/9] rounded-2xl sm:rounded-3xl border border-border bg-card shadow-lg overflow-hidden">
             @for($i = 0; $i < 3; $i++)
                 @php
                     $key = $i == 0 ? 'hero' : 'hero' . ($i + 1);
