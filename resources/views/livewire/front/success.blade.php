@@ -166,24 +166,6 @@
                         <span class="font-medium">- Rp {{ number_format($rental->potongan_diskon, 0, ',', '.') }}</span>
                     </div>
                 @endif
-                @if($this->rental->kode_unik_pembayaran)
-                    <div class="flex justify-between text-amber-600 text-xs">
-                        <span>Kode Unik</span>
-                        <span class="font-medium">+ {{ $this->rental->kode_unik_pembayaran }}</span>
-                    </div>
-                @endif
-                @php 
-                    $details = $this->rental->payment_details;
-                    $paymentFee = is_array($details) ? ($details['payment_fee'] ?? 0) : data_get($details, 'payment_fee', 0);
-                    $paymentFeeLabel = is_array($details) ? ($details['payment_fee_label'] ?? '') : data_get($details, 'payment_fee_label', '');
-                @endphp
-
-                @if($paymentFee > 0)
-                    <div class="flex justify-between text-muted-foreground text-[10px] uppercase font-bold">
-                        <span>Biaya Layanan <span class="text-zinc-500 font-medium ml-1">{{ $paymentFeeLabel }}</span></span>
-                        <span class="font-bold text-foreground">+ Rp {{ number_format($paymentFee, 0, ',', '.') }}</span>
-                    </div>
-                @endif
                 <div class="flex justify-between items-center pt-2 mt-1 border-t border-dashed border-border/60">
                     <span class="font-bold">{{ $rental->metode_pembayaran === 'cash' ? 'Total Tunai' : 'Total Tagihan' }}</span>
                     <span class="text-xl font-black text-foreground">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</span>

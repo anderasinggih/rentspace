@@ -1,6 +1,6 @@
 <div x-data="{ 
     publicMenuOpen: false,
-    darkMode: localStorage.theme !== 'light' && localStorage.darkMode !== 'false',
+    darkMode: localStorage.theme === 'dark',
     toggleTheme() {
         this.darkMode = !this.darkMode;
         if (this.darkMode) {
@@ -12,16 +12,18 @@
             localStorage.theme = 'light';
             localStorage.setItem('darkMode', 'false');
         }
+        const metaTheme = document.getElementById('meta-theme-color');
+        if (metaTheme) metaTheme.setAttribute('content', this.darkMode ? '#000000' : '#f5f5f7');
     }
-}" class="sticky z-50 mx-auto px-4 w-full max-w-6xl mb-8" style="top: calc(1rem + env(safe-area-inset-top, 0px));">
+}" class="sticky z-50 mx-auto px-4 w-full max-w-6xl mb-6" style="top: calc(0.75rem + env(safe-area-inset-top, 0px));">
     <nav
-        class="flex items-center justify-between w-full h-16 border border-border/80 bg-background/80 backdrop-blur-md shadow-sm rounded-full px-5 sm:px-6 transition-all duration-300">
+        class="flex items-center justify-between w-full h-14 sm:h-16 border border-border bg-card/90 backdrop-blur-md shadow-sm rounded-full px-5 sm:px-6 transition-all duration-200">
         <!-- Left Side: Logo & Links -->
         <div class="flex items-center">
             <!-- Logo Box -->
             <a href="/" wire:navigate
-                class="font-black tracking-tight text-white flex items-center mr-6 shrink-0 transition-opacity hover:opacity-85 text-base sm:text-lg">
-                <span>RENTSPACE</span>
+                class="font-black tracking-tight text-foreground flex items-center mr-6 shrink-0 transition-opacity hover:opacity-80 text-base sm:text-lg">
+                <span>RENT<span class="text-primary">SPACE</span></span>
             </a>
 
             <!-- Desktop Navigation Links -->
@@ -140,11 +142,7 @@
 
     <!-- Mobile Dropdown -->
     <div x-show="publicMenuOpen" x-transition x-cloak style="display: none;"
-        class="md:hidden absolute top-[115%] left-0 right-0 p-3 bg-background/5 backdrop-blur-md border border-white/10 border-t-white/20 shadow-2xl rounded-3xl flex flex-col gap-1 mx-1 overflow-hidden">
-        <!-- Shine Overlay -->
-        <div
-            class="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent pointer-events-none">
-        </div>
+        class="md:hidden absolute top-[115%] left-0 right-0 p-3 bg-card/95 backdrop-blur-xl border border-border shadow-xl rounded-3xl flex flex-col gap-1 mx-1 overflow-hidden">
         <a href="/" wire:navigate
             class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all {{ request()->is('/') ? 'bg-black/5 dark:bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground' }}">Beranda</a>
         <a href="{{ route('public.timeline') }}" wire:navigate
@@ -183,9 +181,9 @@
                 Masuk
             </a>
         @endif
-        <div class="h-px bg-white/10 my-1 mx-4"></div>
+        <div class="h-px bg-border my-1 mx-4"></div>
         <a href="{{ route('public.booking') }}" wire:navigate
-            class="flex items-center justify-center rounded-2xl bg-foreground text-background text-sm font-semibold px-4 py-3.5 hover:bg-foreground/90 active:scale-95 transition-all mt-1">
+            class="flex items-center justify-center rounded-2xl bg-primary text-primary-foreground text-sm font-semibold px-4 py-3 hover:bg-primary/90 active:scale-95 transition-all mt-1">
             Sewa Sekarang
         </a>
     </div>

@@ -622,11 +622,9 @@ class BookingForm extends Component
             $this->potongan_diskon = $this->subtotal;
         }
 
-        if ($this->kode_unik === 0) {
-            $this->kode_unik = rand(100, 999);
-        }
+        $this->kode_unik = 0;
 
-        $this->grand_total = $this->subtotal - $this->potongan_diskon + $this->kode_unik;
+        $this->grand_total = max(0, $this->subtotal - $this->potongan_diskon);
     }
 
     public function submit()
@@ -686,7 +684,7 @@ class BookingForm extends Component
             'applied_promo_id' => !empty($this->selected_promo_ids) ? reset($this->selected_promo_ids) : null, // Store primary promo ID
             'hari_bonus' => $this->hari_bonus,
             'jam_bonus' => $this->jam_bonus,
-            'kode_unik_pembayaran' => $this->kode_unik,
+            'kode_unik_pembayaran' => 0,
             'grand_total' => $this->grand_total,
             'status' => 'pending',
             'metode_pembayaran' => 'online', // Paksa online biar gak kena default qris dari DB
@@ -916,8 +914,27 @@ class BookingForm extends Component
             ]
         ]);
 
+        $city = \App\Services\SeoService::cityName();
+        $canonical = \App\Services\SeoService::canonical('/booking');
+        $title = "Booking Sewa iPhone & Rental HP {$city} Online — Rent Space";
+        $description = "Pesan sewa iPhone & rental HP di {$city} secara online 24 jam. Pilih tanggal & unit ready real-time, hitung tarif otomatis, bayar QRIS Dinamis atau tunai di lokasi.";
+
+        $jsonLd = \App\Services\SeoService::encodeGraph([
+            \App\Services\SeoService::localBusinessSchema(),
+            \App\Services\SeoService::breadcrumbSchema([
+                ['name' => 'Beranda', 'url' => \App\Services\SeoService::canonical('/')],
+                ['name' => 'Booking Online', 'url' => $canonical],
+            ]),
+        ]);
+
         return view('livewire.front.booking-form', [
             'unitPricesJson' => $unitPrices->toJson()
-        ])->layout('layouts.app');
+        ])->layout('layouts.app', [
+            'title' => $title,
+            'metaTitle' => $title,
+            'metaDescription' => $description,
+            'canonical' => $canonical,
+            'jsonLd' => $jsonLd,
+        ]);
     }
 }

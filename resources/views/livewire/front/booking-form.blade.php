@@ -552,10 +552,6 @@
                             <span class="font-medium">+{{ $jam_bonus }} Jam</span>
                         </div>
                         @endif
-                        <div class="flex justify-between text-muted-foreground">
-                            <span>Kode unik <span class="text-[9px] sm:text-[10px] opacity-70">({{ $grand_total > 0 ?  : 'Otomatis' }})</span></span>
-                            <span class="font-medium">+ Rp {{ $kode_unik }}</span>
-                        </div>
                         <div class="pt-4 border-t border-border flex justify-between items-center">
                             <span class="font-bold text-[12px] sm:text-sm text-foreground">Grand total</span>
                             <span class="font-black text-base sm:text-lg text-primary ">Rp {{ number_format($grand_total, 0, ',',

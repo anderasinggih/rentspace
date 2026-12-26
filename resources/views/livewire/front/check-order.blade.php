@@ -314,14 +314,6 @@
                                                     </div>
                                                 @endif
 
-                                                @if($order->kode_unik_pembayaran)
-                                                    <div class="flex justify-between items-center text-sm">
-                                                        <span class="text-muted-foreground">Kode Unik</span>
-                                                        <span class="text-amber-500">+
-                                                            {{ number_format($order->kode_unik_pembayaran, 0, ',', '.') }}</span>
-                                                    </div>
-                                                @endif
-
                                                 <div class="h-px bg-border"></div>
 
                                                 <div class="flex justify-between items-center">

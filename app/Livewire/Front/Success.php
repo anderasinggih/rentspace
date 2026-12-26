@@ -7,8 +7,6 @@ use App\Models\Setting;
 use App\Mail\NewOrderNotification;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Component;
-use Midtrans\Config;
-use Midtrans\Transaction;
 use Illuminate\Support\Facades\Log;
 
 class Success extends Component
@@ -23,12 +21,6 @@ class Success extends Component
     public $feedback = '';
     public $showFeedbackModal = false;
     public $hideNavbar = true;
-
-    public function boot()
-    {
-        Config::$serverKey = config('midtrans.server_key');
-        Config::$isProduction = config('midtrans.is_production');
-    }
 
     public function mount($booking_code)
     {
@@ -50,29 +42,7 @@ class Success extends Component
             }
         }
 
-        // 1. CEK MIDTRANS DULU (Prioritas Utama)
-        if ($this->rental->status === 'pending' && !in_array($this->rental->metode_pembayaran, ['cash', 'online', 'manual_qris'])) {
-            $this->checkMidtransStatus(); // Update DB kalau emang sebenernya sudah bayar
-            $this->rental->refresh();
-        }
-
-        // 2. GARIS POLISI: Baru cek apakah sudah basi (Hanya jika masih pending & BUKAN cash & BUKAN manual_qris)
-        $isExpired = (now()->timestamp - $this->rental->created_at->timestamp >= 900);
-        if ($this->rental->status === 'pending' && !in_array($this->rental->metode_pembayaran, ['cash', 'manual_qris']) && $isExpired) {
-            // --- JURUS SAPU JAGAT: CANCEL SEMUA KEMUNGKINAN BANK ---
-            $banks = ['BCA', 'BRI', 'BNI', 'MANDIRI', 'PERMATA', 'BSI', 'CIMB', 'QRIS'];
-            foreach ($banks as $bank) {
-                try {
-                    $potentialId = $this->rental->booking_code . '-' . $bank;
-                    \Midtrans\Transaction::cancel($potentialId);
-                } catch (\Exception $e) { }
-            }
-
-            $this->rental->update(['status' => 'cancelled']);
-            $this->rental = $this->rental->fresh();
-        }
-
-        // 3. Auto-login sesi untuk Cek Pesanan agar user tidak perlu ngetik NIK lagi nantinya
+        // 1. Auto-login sesi untuk Cek Pesanan agar user tidak perlu ngetik NIK lagi nantinya
         session()->put('customer_session', [
             'nik'          => $this->rental->nik,
             'no_wa'        => $this->rental->no_wa,
@@ -135,101 +105,6 @@ class Success extends Component
     public function refreshStatus()
     {
         $this->rental = $this->rental->fresh();
-        
-        // 1. CEK MIDTRANS DULU
-        if ($this->rental->status === 'pending' && $this->rental->metode_pembayaran !== 'cash' && $this->rental->metode_pembayaran !== 'online') {
-            $this->checkMidtransStatus();
-            $this->rental->refresh();
-        }
-
-        // 2. CEK TIMER (Hanya jika di Midtrans belum dibayar & BUKAN cash & BUKAN manual_qris)
-        if ($this->rental->status === 'pending' && !in_array($this->rental->metode_pembayaran, ['cash', 'manual_qris']) && (now()->timestamp - $this->rental->created_at->timestamp >= 900)) {
-            // --- JURUS SAPU JAGAT ---
-            $banks = ['BCA', 'BRI', 'BNI', 'MANDIRI', 'PERMATA', 'BSI', 'CIMB', 'QRIS'];
-            foreach ($banks as $bank) {
-                try {
-                    $potentialId = $this->rental->booking_code . '-' . $bank;
-                    \Midtrans\Transaction::cancel($potentialId);
-                } catch (\Exception $e) { }
-            }
-
-            $this->rental->update(['status' => 'cancelled']);
-            $this->rental = $this->rental->fresh();
-            return;
-        }
-    }
-
-    private function checkMidtransStatus()
-    {
-        try {
-            $details = $this->rental->payment_details;
-            
-            // Jika Cash atau Manual QRIS, abaikan pengecekan Midtrans
-            if (in_array($this->rental->metode_pembayaran, ['cash', 'manual_qris'])) {
-                return;
-            }
-
-            // Jika status masih 'online' (User belum milih bank di halaman depan)
-            if ($this->rental->metode_pembayaran === 'online' && empty($details)) {
-                return;
-            }
-
-            if (empty($details)) {
-                $this->debugError = "Kolom payment_details di database KOSONG.";
-                return;
-            }
-
-            $orderId = $details['order_id'] ?? null;
-            
-            if ($orderId) {
-                $status = Transaction::status($orderId);
-                $transactionStatus = $status->transaction_status;
-
-                // --- OPTIMASI DB WRITES ---
-                $isStatusChanged = ($transactionStatus !== ($this->rental->payment_details['transaction_status'] ?? ''));
-                
-                if ($isStatusChanged) {
-                    $updatedDetails = array_merge($this->rental->payment_details ?? [], (array) $status);
-                    $this->rental->update(['payment_details' => $updatedDetails]);
-                }
-
-                if (($transactionStatus == 'settlement' || $transactionStatus == 'capture') && $this->rental->status === 'pending') {
-                    $this->rental->update([
-                        'status' => 'paid',
-                        'paid_at' => now(),
-                    ]);
-
-                    // --- PUSH NOTIFICATION (LUNAS OTOMATIS) ---
-                    try {
-                        \App\Services\OneSignalService::sendToAll(
-                            "✅ Pembayaran LUNAS (Midtrans) dari {$this->rental->nama} untuk booking {$this->rental->booking_code}.",
-                            "💰 PEMBAYARAN MASUK",
-                            route('admin.monitoring')
-                        );
-                    } catch (\Exception $e) { }
-                } elseif (in_array($transactionStatus, ['deny', 'expire', 'cancel'])) {
-                    $this->rental->update(['status' => 'cancelled']);
-
-                    // --- PUSH NOTIFICATION (BATAL OTOMATIS) ---
-                    try {
-                        \App\Services\OneSignalService::sendToAll(
-                            "❌ Pesanan {$this->rental->booking_code} ({$this->rental->nama}) telah DIBATALKAN/EXPIRED.",
-                            "⚠️ PESANAN BATAL",
-                            route('admin.monitoring')
-                        );
-                    } catch (\Exception $e) { }
-                }
-            } else {
-                $this->debugError = "Data ada tapi 'order_id' tidak ditemukan. Isi: " . json_encode($details);
-            }
-        } catch (\Exception $e) {
-            // Jika Error 404 (Transaction doesn't exist), sembunyikan saja karena itu wajar di rilis awal
-            if (str_contains($e->getMessage(), '404')) {
-                $this->debugError = null;
-                return;
-            }
-            $this->debugError = "Error: " . $e->getMessage();
-        }
     }
 
     public function validateOrder()
