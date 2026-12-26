@@ -2,25 +2,41 @@
 
 namespace App\Services;
 
+use App\Models\Rental;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Chart\Chart;
+use PhpOffice\PhpSpreadsheet\Chart\DataSeries;
+use PhpOffice\PhpSpreadsheet\Chart\DataSeriesValues;
+use PhpOffice\PhpSpreadsheet\Chart\Legend;
+use PhpOffice\PhpSpreadsheet\Chart\PlotArea;
+use PhpOffice\PhpSpreadsheet\Chart\Title;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ExcelExportService
 {
-    private const HEADER_BG = '007AFF';
-    private const SECTION_BG = 'EEF4FF';
+    private const HEADER_BG = '0A84FF';
+    private const DARK_BG = '111827';
+    private const SECTION_BG = 'EBF4FF';
+    private const ZEBRA_BG = 'F8FAFC';
+    private const TOTAL_BG = 'EEF2FF';
+    private const BORDER_COLOR = 'D1D5DB';
     private const MONEY_FORMAT = '#,##0';
+    private const PERCENT_FORMAT = '0.0%';
 
     public function __construct(
         private DashboardAnalyticsService $analytics
     ) {}
 
     /**
-     * Build a real multi-sheet .xlsx binary string for Monthly or Yearly Recap.
+     * Build a multi-sheet executive .xlsx workbook with Report & KPIs, native Excel Charts,
+     * Unit Performance, Customer Recap, and Detailed Transactions.
      */
     public function buildRecapXlsx(string $title, Carbon $start, Carbon $end, bool $includeMonthlyBreakdown = false): string
     {
@@ -29,131 +45,57 @@ class ExcelExportService
             ->orderBy('paid_at')
             ->get();
 
-        $grossTotal = (float) $rentals->sum('grand_total');
-        $discountTotal = (float) $rentals->sum('potongan_diskon');
-        $dendaTotal = (float) $rentals->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0));
-        $commissionTotal = $this->analytics->commissionSum($start, $end);
-        $netIncome = $grossTotal - $commissionTotal;
-        $trxCount = $rentals->count();
-        $aov = $trxCount > 0 ? $grossTotal / $trxCount : 0;
-
-        $paymentGroups = $rentals->groupBy(fn ($r) => strtoupper($r->metode_pembayaran ?: 'QRIS'))
-            ->map(fn ($g) => ['count' => $g->count(), 'total' => (float) $g->sum('grand_total')])
-            ->sortByDesc('total');
+        // Pending & Cancelled stats within the same window (by created_at)
+        $pendingCount = Rental::whereIn('status', ['pending', 'pending_confirmation'])
+            ->whereBetween('created_at', [$start, $end])
+            ->count();
+        $cancelledCount = Rental::where('status', 'cancelled')
+            ->whereBetween('created_at', [$start, $end])
+            ->count();
 
         $spreadsheet = new Spreadsheet();
         $spreadsheet->getProperties()
             ->setCreator(config('app.name', 'RentSpace'))
-            ->setTitle($title);
+            ->setTitle($title)
+            ->setSubject('Laporan Keuangan & Operasional Rent Space');
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Helvetica')->setSize(10);
 
-        // ===== SHEET 1: RINGKASAN =====
-        $sum = $spreadsheet->getActiveSheet();
-        $sum->setTitle('Ringkasan');
+        // ===== SHEET 1: REPORT & KPI (WITH NATIVE CHARTS) =====
+        $reportSheet = $spreadsheet->getActiveSheet();
+        $reportSheet->setTitle('Report & KPI');
+        $this->buildReportSheet(
+            $reportSheet,
+            $title,
+            $start,
+            $end,
+            $rentals,
+            $pendingCount,
+            $cancelledCount,
+            $includeMonthlyBreakdown
+        );
 
-        $sum->setCellValue('A1', $title);
-        $sum->getStyle('A1')->getFont()->setBold(true)->setSize(14);
-        $sum->setCellValue('A2', 'Periode: ' . $start->format('d M Y') . ' s/d ' . $end->format('d M Y'));
-        $sum->setCellValue('A3', 'Diekspor: ' . now()->format('d M Y H:i') . ' WIB');
-        $sum->setCellValue('A4', 'Basis: Transaksi terealisasi (Paid, Renting, Completed) by paid_at');
+        // ===== SHEET 2: PERFORMA UNIT (WITH NATIVE BAR CHART) =====
+        $unitSheet = $spreadsheet->createSheet();
+        $unitSheet->setTitle('Performa Unit');
+        $this->buildUnitPerformanceSheet($unitSheet, $rentals);
 
-        // Financial Summary Table
-        $row = 6;
-        $sum->setCellValue("A{$row}", 'RINGKASAN KEUANGAN');
-        $sum->getStyle("A{$row}:B{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::SECTION_BG);
-        $sum->getStyle("A{$row}")->getFont()->setBold(true);
-        $row++;
+        // ===== SHEET 3: REKAP PELANGGAN =====
+        $customerSheet = $spreadsheet->createSheet();
+        $customerSheet->setTitle('Rekap Pelanggan');
+        $this->buildCustomerRecapSheet($customerSheet, $rentals);
 
-        $this->styleHeaderRow($sum, "A{$row}:B{$row}");
-        $sum->setCellValue("A{$row}", 'Indikator');
-        $sum->setCellValue("B{$row}", 'Nilai');
-        $row++;
-
-        $metrics = [
-            ['Jumlah Transaksi', $trxCount, false],
-            ['Gross Revenue (Rp)', round($grossTotal), true],
-            ['Total Diskon (Rp)', round($discountTotal), true],
-            ['Total Denda (Rp)', round($dendaTotal), true],
-            ['Net Income (Rp)', round($netIncome), true],
-            ['Avg. Order Value / AOV (Rp)', round($aov), true],
-        ];
-        foreach ($metrics as [$label, $val, $isMoney]) {
-            $sum->setCellValue("A{$row}", $label);
-            $sum->setCellValue("B{$row}", $val);
-            if ($isMoney) {
-                $sum->getStyle("B{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-            }
-            if ($label === 'Net Income (Rp)') {
-                $sum->getStyle("A{$row}:B{$row}")->getFont()->setBold(true);
-            }
-            $row++;
-        }
-
-        // Payment Methods Table
-        $row += 1;
-        $sum->setCellValue("A{$row}", 'METODE PEMBAYARAN');
-        $sum->getStyle("A{$row}:C{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::SECTION_BG);
-        $sum->getStyle("A{$row}")->getFont()->setBold(true);
-        $row++;
-
-        $this->styleHeaderRow($sum, "A{$row}:C{$row}");
-        $sum->setCellValue("A{$row}", 'Metode');
-        $sum->setCellValue("B{$row}", 'Jumlah Trx');
-        $sum->setCellValue("C{$row}", 'Total (Rp)');
-        $row++;
-
-        foreach ($paymentGroups as $method => $data) {
-            $sum->setCellValue("A{$row}", $method);
-            $sum->setCellValue("B{$row}", $data['count']);
-            $sum->setCellValue("C{$row}", round($data['total']));
-            $sum->getStyle("C{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-            $row++;
-        }
-
-        // Optional Monthly Breakdown (Yearly Recap)
-        if ($includeMonthlyBreakdown) {
-            $row += 1;
-            $sum->setCellValue("A{$row}", 'REKAP PER BULAN');
-            $sum->getStyle("A{$row}:E{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::SECTION_BG);
-            $sum->getStyle("A{$row}")->getFont()->setBold(true);
-            $row++;
-
-            $this->styleHeaderRow($sum, "A{$row}:E{$row}");
-            $sum->fromArray(['Bulan', 'Jumlah Trx', 'Gross Revenue (Rp)', 'Komisi (Rp)', 'Net Income (Rp)'], null, "A{$row}");
-            $row++;
-
-            for ($m = 1; $m <= 12; $m++) {
-                $mStart = Carbon::create($start->year, $m, 1)->startOfDay();
-                $mEnd = $mStart->copy()->endOfMonth()->endOfDay();
-                $mRentals = $rentals->filter(fn ($r) => $r->paid_at && $r->paid_at->between($mStart, $mEnd));
-                $mGross = (float) $mRentals->sum('grand_total');
-                $mComm = 0.0;
-
-                $sum->fromArray([
-                    $mStart->locale('id')->translatedFormat('F Y'),
-                    $mRentals->count(),
-                    round($mGross),
-                    round($mComm),
-                    round($mGross - $mComm),
-                ], null, "A{$row}");
-                $sum->getStyle("C{$row}:E{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-                $row++;
-            }
-        }
-
-        $this->autoSizeColumns($sum, 'A', 'E');
-
-        // ===== SHEET 2: TRANSAKSI =====
-        $sheet = $spreadsheet->createSheet();
-        $sheet->setTitle('Transaksi');
-        $this->fillTransactionsSheet($sheet, $rentals, 1);
+        // ===== SHEET 4: DETAIL TRANSAKSI =====
+        $trxSheet = $spreadsheet->createSheet();
+        $trxSheet->setTitle('Detail Transaksi');
+        $this->fillTransactionsSheet($trxSheet, $rentals, 1);
 
         $spreadsheet->setActiveSheetIndex(0);
 
-        return $this->toBinary($spreadsheet);
+        return $this->toBinary($spreadsheet, includeCharts: true);
     }
 
     /**
-     * Build a real .xlsx binary string for the Net Income Breakdown table.
+     * Build a multi-sheet .xlsx workbook for the Dashboard Net Income Breakdown table.
      */
     public function buildBreakdownXlsx(string $startDate, string $endDate, string $search = ''): string
     {
@@ -161,114 +103,666 @@ class ExcelExportService
             ->orderByDesc('paid_at')
             ->get();
 
+        $start = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate)->endOfDay();
+
         $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Breakdown Transaksi');
+        $spreadsheet->getProperties()
+            ->setCreator(config('app.name', 'RentSpace'))
+            ->setTitle('Breakdown Transaksi Rent Space');
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Helvetica')->setSize(10);
 
-        $gross = (float) $rentals->sum('grand_total');
-        $comm = 0.0;
+        // Sheet 1: Ringkasan & KPI Breakdown (+ Chart)
+        $summarySheet = $spreadsheet->getActiveSheet();
+        $summarySheet->setTitle('Report & KPI');
+        $title = 'BREAKDOWN TRANSAKSI' . (trim($search) !== '' ? ' (' . trim($search) . ')' : '');
+        $this->buildReportSheet($summarySheet, $title, $start, $end, $rentals, 0, 0, false);
 
-        $sheet->setCellValue('A1', 'BREAKDOWN TRANSAKSI NET INCOME');
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
-        $sheet->setCellValue('A2', "Periode: {$startDate} s/d {$endDate}" . (trim($search) !== '' ? ' · Filter: ' . trim($search) : ''));
-        $sheet->setCellValue('A3', 'Total Trx: ' . $rentals->count() . ' · Gross: Rp ' . number_format($gross, 0, ',', '.') . ' · Komisi: Rp ' . number_format($comm, 0, ',', '.') . ' · Net: Rp ' . number_format($gross - $comm, 0, ',', '.'));
+        // Sheet 2: Detail Transaksi
+        $trxSheet = $spreadsheet->createSheet();
+        $trxSheet->setTitle('Detail Transaksi');
+        $this->fillTransactionsSheet($trxSheet, $rentals, 1);
 
-        $this->fillTransactionsSheet($sheet, $rentals, 5);
+        $spreadsheet->setActiveSheetIndex(0);
 
-        return $this->toBinary($spreadsheet);
+        return $this->toBinary($spreadsheet, includeCharts: true);
     }
 
-    private function fillTransactionsSheet($sheet, $rentals, int $headerRow): void
+    private function buildReportSheet(
+        Worksheet $sheet,
+        string $title,
+        Carbon $start,
+        Carbon $end,
+        Collection $rentals,
+        int $pendingCount,
+        int $cancelledCount,
+        bool $groupByMonth
+    ): void {
+        $trxCount = $rentals->count();
+        $subtotalTotal = (float) $rentals->sum('subtotal_harga');
+        $discountTotal = (float) $rentals->sum('potongan_diskon');
+        $dendaOverdue = (float) $rentals->sum(fn ($r) => (float) ($r->denda ?? 0));
+        $dendaKerusakan = (float) $rentals->sum(fn ($r) => (float) ($r->denda_kerusakan ?? 0));
+        $netIncome = (float) $rentals->sum('grand_total');
+        $aov = $trxCount > 0 ? $netIncome / $trxCount : 0.0;
+
+        $totalUnitsRented = (int) $rentals->sum(fn ($r) => max(1, $r->units->count()));
+        $totalHours = (float) $rentals->sum(function ($r) {
+            if (!$r->waktu_mulai || !$r->waktu_selesai) return 0;
+            return abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)));
+        });
+        $avgHours = $trxCount > 0 ? $totalHours / $trxCount : 0.0;
+
+        $customerGroups = $rentals->groupBy(fn ($r) => $this->normalizeCustomerKey($r));
+        $uniqueCustomers = $customerGroups->count();
+        $repeatCustomers = $customerGroups->filter(fn ($g) => $g->count() >= 2)->count();
+        $repeatRate = $uniqueCustomers > 0 ? ($repeatCustomers / $uniqueCustomers) : 0.0;
+
+        $periodDays = max(1, (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1);
+        $dailyRunRate = $netIncome / $periodDays;
+
+        // Title Banner
+        $sheet->mergeCells('A1:E1');
+        $sheet->setCellValue('A1', strtoupper($title));
+        $sheet->getStyle('A1:E1')->getFont()->setBold(true)->setSize(14)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:E1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
+        $sheet->getRowDimension(1)->setRowHeight(28);
+        $sheet->getStyle('A1')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setIndent(1);
+
+        $sheet->setCellValue('A2', 'Periode: ' . $start->format('d M Y') . ' s/d ' . $end->format('d M Y') . " ({$periodDays} hari)");
+        $sheet->setCellValue('A3', 'Diekspor: ' . now()->format('d M Y H:i') . ' WIB');
+        $sheet->setCellValue('A4', 'Basis: Transaksi terealisasi (Paid, Renting, Completed) berdasarkan tanggal bayar (paid_at)');
+        $sheet->getStyle('A2:A4')->getFont()->setSize(9)->getColor()->setRGB('4B5563');
+
+        // ===== SECTION 1: KPI RINGKASAN =====
+        $row = 6;
+        $this->styleSectionTitle($sheet, "A{$row}:D{$row}", 'RINGKASAN KPI & KEUANGAN');
+        $row++;
+
+        $this->styleHeaderRow($sheet, "A{$row}:D{$row}");
+        $sheet->fromArray(['Indikator KPI', 'Nilai', 'Satuan', 'Keterangan'], null, "A{$row}");
+        $row++;
+
+        $kpiStartRow = $row;
+        $kpis = [
+            ['Net Income / Total Pendapatan', round($netIncome), 'Rp', 'Total realisasi pembayaran masuk', 'money', true],
+            ['Subtotal Sewa (Sebelum Diskon/Denda)', round($subtotalTotal), 'Rp', 'Akumulasi tarif dasar unit', 'money', false],
+            ['Total Diskon Promo', round($discountTotal), 'Rp', 'Potongan voucher & promo aktif', 'money', false],
+            ['Total Denda Overdue', round($dendaOverdue), 'Rp', 'Denda keterlambatan pengembalian', 'money', false],
+            ['Total Denda Kerusakan', round($dendaKerusakan), 'Rp', 'Biaya klaim kerusakan unit', 'money', false],
+            ['Avg. Order Value (AOV)', round($aov), 'Rp', 'Rata-rata nilai per transaksi', 'money', true],
+            ['Pendapatan Rata-rata / Hari', round($dailyRunRate), 'Rp', "Run rate selama {$periodDays} hari", 'money', false],
+            ['Transaksi Terealisasi', $trxCount, 'Trx', 'Status Paid, Renting, Completed', 'int', true],
+            ['Transaksi Pending', $pendingCount, 'Trx', 'Menunggu pembayaran / konfirmasi', 'int', false],
+            ['Transaksi Dibatalkan', $cancelledCount, 'Trx', 'Dibatalkan user/admin/timeout', 'int', false],
+            ['Total Unit Disewakan', $totalUnitsRented, 'Unit', 'Akumulasi unit keluar dalam periode', 'int', false],
+            ['Pelanggan Unik', $uniqueCustomers, 'Orang', 'Berdasarkan nomor WhatsApp unik', 'int', false],
+            ['Repeat Customer', $repeatCustomers, 'Orang', 'Menyewa >= 2x dalam periode ini', 'int', false],
+            ['Repeat Customer Rate', $repeatRate, '%', 'Persentase pelanggan berulang', 'percent', false],
+            ['Total Durasi Sewa', round($totalHours, 1), 'Jam', 'Akumulasi jam pakai seluruh unit', 'dec', false],
+            ['Rata-rata Durasi Sewa', round($avgHours, 1), 'Jam', 'Rata-rata durasi per transaksi', 'dec', false],
+        ];
+
+        foreach ($kpis as $idx => [$label, $val, $unit, $note, $fmt, $bold]) {
+            $sheet->fromArray([$label, $val, $unit, $note], null, "A{$row}");
+            if ($fmt === 'money') {
+                $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            } elseif ($fmt === 'percent') {
+                $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode(self::PERCENT_FORMAT);
+            }
+            if ($bold) {
+                $sheet->getStyle("A{$row}:D{$row}")->getFont()->setBold(true);
+                $sheet->getStyle("A{$row}:D{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::TOTAL_BG);
+            } elseif ($idx % 2 === 1) {
+                $sheet->getStyle("A{$row}:D{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+            }
+            $row++;
+        }
+        $this->applyThinBorders($sheet, 'A' . ($kpiStartRow - 1) . ':D' . ($row - 1));
+
+        // ===== SECTION 2: KOMPOSISI METODE PEMBAYARAN =====
+        $row += 1;
+        $this->styleSectionTitle($sheet, "A{$row}:D{$row}", 'KOMPOSISI METODE PEMBAYARAN');
+        $row++;
+
+        $payHeaderRow = $row;
+        $this->styleHeaderRow($sheet, "A{$row}:D{$row}");
+        $sheet->fromArray(['Metode Pembayaran', 'Jumlah Trx', 'Total (Rp)', 'Share (%)'], null, "A{$row}");
+        $row++;
+
+        $paymentGroups = $rentals->groupBy(fn ($r) => $this->normalizeMethodLabel($r->metode_pembayaran))
+            ->map(fn ($g) => ['count' => $g->count(), 'total' => (float) $g->sum('grand_total')])
+            ->sortByDesc('total');
+
+        $payDataStart = $row;
+        if ($paymentGroups->isEmpty()) {
+            $sheet->fromArray(['Belum ada transaksi', 0, 0, 0], null, "A{$row}");
+            $row++;
+        } else {
+            foreach ($paymentGroups as $method => $data) {
+                $share = $netIncome > 0 ? ($data['total'] / $netIncome) : 0;
+                $sheet->fromArray([$method, $data['count'], round($data['total']), $share], null, "A{$row}");
+                $sheet->getStyle("C{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+                $sheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode(self::PERCENT_FORMAT);
+                $row++;
+            }
+        }
+        $payDataEnd = $row - 1;
+        $this->applyThinBorders($sheet, "A{$payHeaderRow}:D{$payDataEnd}");
+
+        // ===== SECTION 3: TREN PENDAPATAN (HARIAN / BULANAN) =====
+        $row += 1;
+        $trendTitle = $groupByMonth ? 'TREN PENDAPATAN BULANAN' : 'TREN PENDAPATAN HARIAN';
+        $this->styleSectionTitle($sheet, "A{$row}:E{$row}", $trendTitle);
+        $row++;
+
+        $trendHeaderRow = $row;
+        $this->styleHeaderRow($sheet, "A{$row}:E{$row}");
+        $sheet->fromArray([$groupByMonth ? 'Bulan' : 'Tanggal', 'Trx', 'Pendapatan (Rp)', 'Diskon (Rp)', 'Denda (Rp)'], null, "A{$row}");
+        $row++;
+
+        $trendDataStart = $row;
+        if ($groupByMonth) {
+            for ($m = 1; $m <= 12; $m++) {
+                $mStart = Carbon::create($start->year, $m, 1)->startOfDay();
+                $mEnd = $mStart->copy()->endOfMonth()->endOfDay();
+                $bucket = $rentals->filter(fn ($r) => $r->paid_at && $r->paid_at->between($mStart, $mEnd));
+                $sheet->fromArray([
+                    $mStart->locale('id')->translatedFormat('M Y'),
+                    $bucket->count(),
+                    round((float) $bucket->sum('grand_total')),
+                    round((float) $bucket->sum('potongan_diskon')),
+                    round((float) $bucket->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0))),
+                ], null, "A{$row}");
+                $sheet->getStyle("C{$row}:E{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+                $row++;
+            }
+        } else {
+            $byDay = $rentals->groupBy(fn ($r) => $r->paid_at ? $r->paid_at->format('Y-m-d') : 'unknown');
+            $cursor = $start->copy()->startOfDay();
+            $limit = $end->copy()->startOfDay();
+            $daysIter = 0;
+            while ($cursor <= $limit && $daysIter < 62) {
+                $key = $cursor->format('Y-m-d');
+                $bucket = $byDay->get($key, collect());
+                $sheet->fromArray([
+                    $cursor->format('d M'),
+                    $bucket->count(),
+                    round((float) $bucket->sum('grand_total')),
+                    round((float) $bucket->sum('potongan_diskon')),
+                    round((float) $bucket->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0))),
+                ], null, "A{$row}");
+                $sheet->getStyle("C{$row}:E{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+                $row++;
+                $cursor->addDay();
+                $daysIter++;
+            }
+        }
+        $trendDataEnd = $row - 1;
+
+        // Formula TOTAL row for Trend table
+        $sheet->setCellValue("A{$row}", 'TOTAL');
+        $sheet->setCellValue("B{$row}", "=SUM(B{$trendDataStart}:B{$trendDataEnd})");
+        $sheet->setCellValue("C{$row}", "=SUM(C{$trendDataStart}:C{$trendDataEnd})");
+        $sheet->setCellValue("D{$row}", "=SUM(D{$trendDataStart}:D{$trendDataEnd})");
+        $sheet->setCellValue("E{$row}", "=SUM(E{$trendDataStart}:E{$trendDataEnd})");
+        $sheet->getStyle("C{$row}:E{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+        $this->styleTotalRow($sheet, "A{$row}:E{$row}");
+        $this->applyThinBorders($sheet, "A{$trendHeaderRow}:E{$row}");
+
+        // ===== NATIVE EXCEL CHART 1: TREN PENDAPATAN (COLUMN CHART) =====
+        $sheetTitle = $this->quotedSheetTitle($sheet);
+        if ($trendDataEnd >= $trendDataStart) {
+            $revChart = $this->makeColumnChart(
+                'chart_revenue_trend',
+                $groupByMonth ? 'Tren Pendapatan Bulanan (Rp)' : 'Tren Pendapatan Harian (Rp)',
+                "{$sheetTitle}!\$C\${$trendHeaderRow}",
+                "{$sheetTitle}!\$A\${$trendDataStart}:\$A\${$trendDataEnd}",
+                "{$sheetTitle}!\$C\${$trendDataStart}:\$C\${$trendDataEnd}",
+                'G6',
+                'P21'
+            );
+            $sheet->addChart($revChart);
+        }
+
+        // ===== NATIVE EXCEL CHART 2: KOMPOSISI METODE PEMBAYARAN (PIE CHART) =====
+        if ($payDataEnd >= $payDataStart && $paymentGroups->isNotEmpty()) {
+            $payChart = $this->makePieChart(
+                'chart_payment_mix',
+                'Komposisi Metode Pembayaran (Rp)',
+                "{$sheetTitle}!\$C\${$payHeaderRow}",
+                "{$sheetTitle}!\$A\${$payDataStart}:\$A\${$payDataEnd}",
+                "{$sheetTitle}!\$C\${$payDataStart}:\$C\${$payDataEnd}",
+                'G23',
+                'P38'
+            );
+            $sheet->addChart($payChart);
+        }
+
+        $this->autoSizeColumns($sheet, 'A', 'E');
+        $sheet->getColumnDimension('F')->setWidth(3);
+    }
+
+    private function buildUnitPerformanceSheet(Worksheet $sheet, Collection $rentals): void
+    {
+        $sheet->mergeCells('A1:I1');
+        $sheet->setCellValue('A1', 'PERFORMA & UTILISASI UNIT');
+        $sheet->getStyle('A1:I1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:I1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
+        $sheet->getRowDimension(1)->setRowHeight(26);
+        $sheet->getStyle('A1')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setIndent(1);
+
+        $headerRow = 3;
+        $headers = ['NO', 'SERI UNIT', 'WARNA', 'MEMORI', 'JUMLAH SEWA', 'TOTAL JAM', 'ESTIMASI REVENUE (RP)', 'RATA-RATA / SEWA (RP)', 'SHARE (%)'];
+        $sheet->fromArray($headers, null, "A{$headerRow}");
+        $this->styleHeaderRow($sheet, "A{$headerRow}:I{$headerRow}");
+        $sheet->freezePane('A4');
+
+        // Aggregate per unit across rentals (divide rental revenue evenly if multi-unit booking)
+        $unitStats = [];
+        foreach ($rentals as $r) {
+            $units = $r->units;
+            $unitCount = max(1, $units->count());
+            $revShare = (float) $r->grand_total / $unitCount;
+            $hours = ($r->waktu_mulai && $r->waktu_selesai)
+                ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
+                : 0;
+
+            if ($units->isEmpty()) {
+                $key = 'unit-' . ($r->unit_id ?? 0);
+                if (!isset($unitStats[$key])) {
+                    $unitStats[$key] = ['seri' => 'Unit #' . ($r->unit_id ?? '-'), 'warna' => '-', 'memori' => '-', 'count' => 0, 'hours' => 0, 'revenue' => 0.0];
+                }
+                $unitStats[$key]['count']++;
+                $unitStats[$key]['hours'] += $hours;
+                $unitStats[$key]['revenue'] += $revShare;
+                continue;
+            }
+
+            foreach ($units as $u) {
+                $key = 'unit-' . $u->id;
+                if (!isset($unitStats[$key])) {
+                    $unitStats[$key] = [
+                        'seri' => $u->seri,
+                        'warna' => $u->warna ?: '-',
+                        'memori' => $u->memori ? ($u->memori . (str_contains(strtoupper((string) $u->memori), 'GB') || str_contains(strtoupper((string) $u->memori), 'TB') ? '' : 'GB')) : '-',
+                        'count' => 0,
+                        'hours' => 0,
+                        'revenue' => 0.0,
+                    ];
+                }
+                $unitStats[$key]['count']++;
+                $unitStats[$key]['hours'] += $hours;
+                $unitStats[$key]['revenue'] += $revShare;
+            }
+        }
+
+        usort($unitStats, fn ($a, $b) => $b['revenue'] <=> $a['revenue']);
+        $totalRev = array_sum(array_column($unitStats, 'revenue'));
+
+        $dataStart = $headerRow + 1;
+        $row = $dataStart;
+        foreach ($unitStats as $idx => $u) {
+            $avgRev = $u['count'] > 0 ? ($u['revenue'] / $u['count']) : 0;
+            $share = $totalRev > 0 ? ($u['revenue'] / $totalRev) : 0;
+            $sheet->fromArray([
+                $idx + 1,
+                $u['seri'],
+                $u['warna'],
+                $u['memori'],
+                $u['count'],
+                $u['hours'],
+                round($u['revenue']),
+                round($avgRev),
+                $share,
+            ], null, "A{$row}");
+            $sheet->getStyle("G{$row}:H{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("I{$row}")->getNumberFormat()->setFormatCode(self::PERCENT_FORMAT);
+            if ($idx % 2 === 1) {
+                $sheet->getStyle("A{$row}:I{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+            }
+            $row++;
+        }
+        $dataEnd = $row - 1;
+
+        if ($dataEnd >= $dataStart) {
+            $sheet->setCellValue("A{$row}", 'TOTAL');
+            $sheet->setCellValue("E{$row}", "=SUM(E{$dataStart}:E{$dataEnd})");
+            $sheet->setCellValue("F{$row}", "=SUM(F{$dataStart}:F{$dataEnd})");
+            $sheet->setCellValue("G{$row}", "=SUM(G{$dataStart}:G{$dataEnd})");
+            $sheet->setCellValue("I{$row}", "=SUM(I{$dataStart}:I{$dataEnd})");
+            $sheet->getStyle("G{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("I{$row}")->getNumberFormat()->setFormatCode(self::PERCENT_FORMAT);
+            $this->styleTotalRow($sheet, "A{$row}:I{$row}");
+            $this->applyThinBorders($sheet, "A{$headerRow}:I{$row}");
+
+            // Embed Top 10 Unit Revenue Chart
+            $chartEnd = min($dataEnd, $dataStart + 9);
+            $sheetTitle = $this->quotedSheetTitle($sheet);
+            $unitChart = $this->makeColumnChart(
+                'chart_top_units',
+                'Top Unit Berdasarkan Revenue (Rp)',
+                "{$sheetTitle}!\$G\${$headerRow}",
+                "{$sheetTitle}!\$B\${$dataStart}:\$B\${$chartEnd}",
+                "{$sheetTitle}!\$G\${$dataStart}:\$G\${$chartEnd}",
+                'K3',
+                'S21',
+                DataSeries::DIRECTION_BAR
+            );
+            $sheet->addChart($unitChart);
+        }
+
+        $this->autoSizeColumns($sheet, 'A', 'I');
+        $sheet->getColumnDimension('J')->setWidth(3);
+    }
+
+    private function buildCustomerRecapSheet(Worksheet $sheet, Collection $rentals): void
+    {
+        $sheet->mergeCells('A1:J1');
+        $sheet->setCellValue('A1', 'REKAP PELANGGAN DALAM PERIODE');
+        $sheet->getStyle('A1:J1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:J1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
+        $sheet->getRowDimension(1)->setRowHeight(26);
+        $sheet->getStyle('A1')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setIndent(1);
+
+        $headerRow = 3;
+        $headers = ['NO', 'NAMA PELANGGAN', 'NO. WHATSAPP', 'EMAIL', 'JUMLAH SEWA', 'TOTAL JAM', 'TOTAL BELANJA (RP)', 'TOTAL DENDA (RP)', 'RATA-RATA BELANJA (RP)', 'TRANSAKSI TERAKHIR'];
+        $sheet->fromArray($headers, null, "A{$headerRow}");
+        $this->styleHeaderRow($sheet, "A{$headerRow}:J{$headerRow}");
+        $sheet->freezePane('A4');
+
+        $grouped = $rentals->groupBy(fn ($r) => $this->normalizeCustomerKey($r))
+            ->map(function (Collection $group) {
+                $latest = $group->sortByDesc('paid_at')->first();
+                $totalSpent = (float) $group->sum('grand_total');
+                $totalDenda = (float) $group->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0));
+                $totalHours = (float) $group->sum(fn ($r) => ($r->waktu_mulai && $r->waktu_selesai) ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai))) : 0);
+                $cnt = $group->count();
+
+                return [
+                    'nama' => $latest->nama ?? '-',
+                    'no_wa' => (string) ($latest->no_wa ?? '-'),
+                    'email' => $latest->email ?: '-',
+                    'count' => $cnt,
+                    'hours' => $totalHours,
+                    'spent' => $totalSpent,
+                    'denda' => $totalDenda,
+                    'avg' => $cnt > 0 ? $totalSpent / $cnt : 0,
+                    'last_at' => $latest->paid_at ? $latest->paid_at->format('d/m/Y H:i') : '-',
+                ];
+            })
+            ->sortByDesc('spent')
+            ->values();
+
+        $dataStart = $headerRow + 1;
+        $row = $dataStart;
+        foreach ($grouped as $idx => $c) {
+            $sheet->fromArray([
+                $idx + 1,
+                $c['nama'],
+                '',
+                $c['email'],
+                $c['count'],
+                round($c['hours'], 1),
+                round($c['spent']),
+                round($c['denda']),
+                round($c['avg']),
+                $c['last_at'],
+            ], null, "A{$row}");
+            $sheet->setCellValueExplicit("C{$row}", $c['no_wa'], DataType::TYPE_STRING);
+            $sheet->getStyle("G{$row}:I{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            if ($idx % 2 === 1) {
+                $sheet->getStyle("A{$row}:J{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+            }
+            $row++;
+        }
+        $dataEnd = $row - 1;
+
+        if ($dataEnd >= $dataStart) {
+            $sheet->setCellValue("A{$row}", 'TOTAL');
+            $sheet->setCellValue("E{$row}", "=SUM(E{$dataStart}:E{$dataEnd})");
+            $sheet->setCellValue("F{$row}", "=SUM(F{$dataStart}:F{$dataEnd})");
+            $sheet->setCellValue("G{$row}", "=SUM(G{$dataStart}:G{$dataEnd})");
+            $sheet->setCellValue("H{$row}", "=SUM(H{$dataStart}:H{$dataEnd})");
+            $sheet->getStyle("G{$row}:H{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $this->styleTotalRow($sheet, "A{$row}:J{$row}");
+            $this->applyThinBorders($sheet, "A{$headerRow}:J{$row}");
+            $sheet->setAutoFilter("A{$headerRow}:J{$dataEnd}");
+        }
+
+        $this->autoSizeColumns($sheet, 'A', 'J');
+    }
+
+    private function fillTransactionsSheet(Worksheet $sheet, Collection $rentals, int $headerRow): void
     {
         $headers = [
+            'NO',
             'KODE BOOKING',
+            'TGL ORDER',
             'WAKTU BAYAR',
             'PELANGGAN',
             'WHATSAPP',
+            'EMAIL',
+            'ALAMAT',
             'UNIT SEWA',
             'WAKTU MULAI',
             'WAKTU SELESAI',
             'DURASI (JAM)',
             'METODE',
             'STATUS',
+            'PROMO',
             'SUBTOTAL (RP)',
             'DISKON (RP)',
-            'KODE UNIK (RP)',
             'DENDA OVERDUE (RP)',
             'DENDA RUSAK (RP)',
             'GRAND TOTAL (RP)',
-            'KOMISI AFFILIATE (RP)',
-            'NET INCOME (RP)',
-            'AFFILIATOR',
-            'PROMO',
         ];
 
         $sheet->fromArray($headers, null, "A{$headerRow}");
         $this->styleHeaderRow($sheet, "A{$headerRow}:T{$headerRow}");
         $sheet->freezePane('A' . ($headerRow + 1));
 
-        $row = $headerRow + 1;
-        foreach ($rentals as $r) {
+        $dataStart = $headerRow + 1;
+        $row = $dataStart;
+        foreach ($rentals as $idx => $r) {
             $unitNames = $r->units->map(fn ($u) => trim($u->seri . ' ' . ($u->memori ? $u->memori . 'GB' : '')))->implode(', ');
-            $comm = 0.0;
             $durasi = ($r->waktu_mulai && $r->waktu_selesai)
                 ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
                 : 0;
 
             $sheet->fromArray([
+                $idx + 1,
                 $r->booking_code ?? ('#' . $r->id),
+                $r->created_at ? $r->created_at->format('d/m/Y H:i') : '-',
                 $r->paid_at ? $r->paid_at->format('d/m/Y H:i') : '-',
                 $r->nama,
-                '', // Set explicitly as string below to preserve leading zero
+                '',
+                $r->email ?: '-',
+                $r->alamat ?: '-',
                 $unitNames ?: ('Unit #' . $r->unit_id),
                 $r->waktu_mulai ? $r->waktu_mulai->format('d/m/Y H:i') : '-',
                 $r->waktu_selesai ? $r->waktu_selesai->format('d/m/Y H:i') : '-',
                 $durasi,
-                strtoupper($r->metode_pembayaran ?: 'QRIS'),
-                strtoupper($r->status),
+                $this->normalizeMethodLabel($r->metode_pembayaran),
+                strtoupper((string) $r->status),
+                $r->applied_promo_name ?: '-',
                 round((float) $r->subtotal_harga),
                 round((float) $r->potongan_diskon),
-                round((float) $r->kode_unik_pembayaran),
                 round((float) ($r->denda ?? 0)),
                 round((float) ($r->denda_kerusakan ?? 0)),
                 round((float) $r->grand_total),
-                round($comm),
-                round((float) $r->grand_total - $comm),
-                '-',
-                $r->applied_promo_name ?? '-',
             ], null, "A{$row}");
 
-            $sheet->setCellValueExplicit("D{$row}", (string) ($r->no_wa ?? '-'), DataType::TYPE_STRING);
-            $sheet->getStyle("K{$row}:R{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->setCellValueExplicit("F{$row}", (string) ($r->no_wa ?? '-'), DataType::TYPE_STRING);
+            $sheet->getStyle("P{$row}:T{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            if ($idx % 2 === 1) {
+                $sheet->getStyle("A{$row}:T{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+            }
             $row++;
         }
+        $dataEnd = $row - 1;
 
-        if ($row > $headerRow + 1) {
-            $sheet->setAutoFilter("A{$headerRow}:T" . ($row - 1));
+        if ($dataEnd >= $dataStart) {
+            $sheet->setCellValue("A{$row}", 'TOTAL');
+            $sheet->setCellValue("L{$row}", "=SUM(L{$dataStart}:L{$dataEnd})");
+            $sheet->setCellValue("P{$row}", "=SUM(P{$dataStart}:P{$dataEnd})");
+            $sheet->setCellValue("Q{$row}", "=SUM(Q{$dataStart}:Q{$dataEnd})");
+            $sheet->setCellValue("R{$row}", "=SUM(R{$dataStart}:R{$dataEnd})");
+            $sheet->setCellValue("S{$row}", "=SUM(S{$dataStart}:S{$dataEnd})");
+            $sheet->setCellValue("T{$row}", "=SUM(T{$dataStart}:T{$dataEnd})");
+            $sheet->getStyle("P{$row}:T{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $this->styleTotalRow($sheet, "A{$row}:T{$row}");
+            $this->applyThinBorders($sheet, "A{$headerRow}:T{$row}");
+            $sheet->setAutoFilter("A{$headerRow}:T{$dataEnd}");
         }
 
         $this->autoSizeColumns($sheet, 'A', 'T');
+        $sheet->getColumnDimension('H')->setWidth(30);
     }
 
-    private function styleHeaderRow($sheet, string $range): void
+    private function makeColumnChart(
+        string $name,
+        string $title,
+        string $labelRef,
+        string $categoriesRef,
+        string $valuesRef,
+        string $topLeftCell,
+        string $bottomRightCell,
+        string $direction = DataSeries::DIRECTION_COL
+    ): Chart {
+        $labels = [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $labelRef, null, 1)];
+        $categories = [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $categoriesRef, null, 1)];
+        $values = [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, $valuesRef, null, 1)];
+
+        $series = new DataSeries(
+            DataSeries::TYPE_BARCHART,
+            DataSeries::GROUPING_CLUSTERED,
+            range(0, count($values) - 1),
+            $labels,
+            $categories,
+            $values
+        );
+        $series->setPlotDirection($direction);
+
+        $chart = new Chart(
+            $name,
+            new Title($title),
+            new Legend(Legend::POSITION_BOTTOM, null, false),
+            new PlotArea(null, [$series])
+        );
+        $chart->setTopLeftPosition($topLeftCell);
+        $chart->setBottomRightPosition($bottomRightCell);
+
+        return $chart;
+    }
+
+    private function makePieChart(
+        string $name,
+        string $title,
+        string $labelRef,
+        string $categoriesRef,
+        string $valuesRef,
+        string $topLeftCell,
+        string $bottomRightCell
+    ): Chart {
+        $labels = [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $labelRef, null, 1)];
+        $categories = [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $categoriesRef, null, 1)];
+        $values = [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, $valuesRef, null, 1)];
+
+        $series = new DataSeries(
+            DataSeries::TYPE_PIECHART,
+            null,
+            range(0, count($values) - 1),
+            $labels,
+            $categories,
+            $values
+        );
+
+        $chart = new Chart(
+            $name,
+            new Title($title),
+            new Legend(Legend::POSITION_RIGHT, null, false),
+            new PlotArea(null, [$series])
+        );
+        $chart->setTopLeftPosition($topLeftCell);
+        $chart->setBottomRightPosition($bottomRightCell);
+
+        return $chart;
+    }
+
+    private function normalizeMethodLabel(?string $method): string
+    {
+        $m = strtolower(trim((string) $method));
+        return match ($m) {
+            'manual_qris', 'qris' => 'QRIS',
+            'cash' => 'CASH',
+            '' => 'QRIS',
+            default => strtoupper($m),
+        };
+    }
+
+    private function normalizeCustomerKey($rental): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', (string) ($rental->no_wa ?? ''));
+        if ($digits !== '') {
+            if (str_starts_with($digits, '62')) {
+                $digits = '0' . substr($digits, 2);
+            }
+            return $digits;
+        }
+        return strtoupper(trim((string) ($rental->nama ?? 'UNKNOWN')));
+    }
+
+    private function quotedSheetTitle(Worksheet $sheet): string
+    {
+        return "'" . str_replace("'", "''", $sheet->getTitle()) . "'";
+    }
+
+    private function styleSectionTitle(Worksheet $sheet, string $range, string $text): void
+    {
+        $firstCell = explode(':', $range)[0];
+        $sheet->mergeCells($range);
+        $sheet->setCellValue($firstCell, $text);
+        $style = $sheet->getStyle($range);
+        $style->getFont()->setBold(true)->setSize(10)->getColor()->setRGB('0A4DA6');
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::SECTION_BG);
+        $style->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+    }
+
+    private function styleHeaderRow(Worksheet $sheet, string $range): void
     {
         $style = $sheet->getStyle($range);
-        $style->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $style->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('FFFFFF');
         $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::HEADER_BG);
         $style->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
     }
 
-    private function autoSizeColumns($sheet, string $from, string $to): void
+    private function styleTotalRow(Worksheet $sheet, string $range): void
+    {
+        $style = $sheet->getStyle($range);
+        $style->getFont()->setBold(true)->getColor()->setRGB('111827');
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::TOTAL_BG);
+    }
+
+    private function applyThinBorders(Worksheet $sheet, string $range): void
+    {
+        $sheet->getStyle($range)->getBorders()->getAllBorders()
+            ->setBorderStyle(Border::BORDER_THIN)
+            ->getColor()->setRGB(self::BORDER_COLOR);
+    }
+
+    private function autoSizeColumns(Worksheet $sheet, string $from, string $to): void
     {
         foreach (range($from, $to) as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }
 
-    private function toBinary(Spreadsheet $spreadsheet): string
+    private function toBinary(Spreadsheet $spreadsheet, bool $includeCharts = false): string
     {
         $fh = fopen('php://temp', 'r+');
         $writer = new Xlsx($spreadsheet);
+        $writer->setIncludeCharts($includeCharts);
         $writer->save($fh);
         rewind($fh);
         $binary = stream_get_contents($fh);
