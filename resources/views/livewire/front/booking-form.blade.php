@@ -431,13 +431,24 @@
                                         }
                                         const startLat = this.lat ? parseFloat(this.lat) : this.defaultLat;
                                         const startLng = this.lng ? parseFloat(this.lng) : this.defaultLng;
-                                        this.map = window.L.map(el, { center: [startLat, startLng], zoom: this.lat ? 17 : 14, maxZoom: 21 });
-                                        window.L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-                                            subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                                            maxZoom: 21,
-                                            maxNativeZoom: 20,
+                                        this.map = window.L.map(el, { center: [startLat, startLng], zoom: this.lat ? 17 : 14, maxZoom: 20 });
+                                        window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                                            maxZoom: 20,
+                                            maxNativeZoom: 19,
                                             detectRetina: true,
-                                            attribution: '&copy; Google Maps'
+                                            attribution: 'Tiles &copy; Esri'
+                                        }).addTo(this.map);
+                                        window.L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+                                            maxZoom: 20,
+                                            maxNativeZoom: 19,
+                                            detectRetina: true,
+                                            opacity: 0.85
+                                        }).addTo(this.map);
+                                        window.L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                                            maxZoom: 20,
+                                            maxNativeZoom: 19,
+                                            detectRetina: true,
+                                            opacity: 1
                                         }).addTo(this.map);
                                         const pinIcon = window.L.divIcon({
                                             className: 'rs-picker-pin',

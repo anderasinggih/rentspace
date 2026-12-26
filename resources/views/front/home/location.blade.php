@@ -54,19 +54,32 @@
 
             const map = L.map(el, {
                 center: [lat, lng],
-                zoom: 18,
-                maxZoom: 21,
+                zoom: 17,
+                maxZoom: 20,
                 scrollWheelZoom: false,
                 attributionControl: true
             });
 
-            // Mode Satelit Hybrid HD (Google Satellite + label jalan & bangunan tajam, retina-ready)
-            L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                maxZoom: 21,
-                maxNativeZoom: 20,
+            // Mode Satelit Esri World Imagery HD + Label Jalan & Wilayah (gaya NOC/GIS tajam)
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 20,
+                maxNativeZoom: 19,
                 detectRetina: true,
-                attribution: '&copy; Google Maps'
+                attribution: 'Tiles &copy; Esri'
+            }).addTo(map);
+
+            L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 20,
+                maxNativeZoom: 19,
+                detectRetina: true,
+                opacity: 0.85
+            }).addTo(map);
+
+            L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 20,
+                maxNativeZoom: 19,
+                detectRetina: true,
+                opacity: 1
             }).addTo(map);
 
             const pinIcon = L.divIcon({
