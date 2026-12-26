@@ -621,6 +621,20 @@
                                         <span class="text-muted-foreground italic text-[11px]">Tidak diisi</span>
                                     @endif
                                 </div>
+                                @if($inspectTrx->kecamatan || $inspectTrx->kabupaten || ($inspectTrx->latitude && $inspectTrx->longitude))
+                                    <div class="pt-2 border-t border-border/60 text-[11px] space-y-1">
+                                        <span class="text-muted-foreground block text-[10px]">Wilayah Domisili (Terstruktur):</span>
+                                        <p class="font-medium text-foreground leading-snug">
+                                            {{ collect([$inspectTrx->kelurahan ? 'Kel. '.$inspectTrx->kelurahan : null, $inspectTrx->kecamatan ? 'Kec. '.$inspectTrx->kecamatan : null, $inspectTrx->kabupaten, $inspectTrx->provinsi])->filter()->implode(', ') ?: '-' }}
+                                        </p>
+                                        @if($inspectTrx->latitude && $inspectTrx->longitude)
+                                            <a href="https://www.google.com/maps?q={{ $inspectTrx->latitude }},{{ $inspectTrx->longitude }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 text-[10px] font-bold text-primary hover:underline">
+                                                Lihat Titik Peta ({{ number_format((float)$inspectTrx->latitude, 5) }}, {{ number_format((float)$inspectTrx->longitude, 5) }}) &rsaquo;
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
                         </div>
 

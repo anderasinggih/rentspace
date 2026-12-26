@@ -601,10 +601,10 @@ class ExcelExportService
 
     private function buildCustomerRecapSheet(Worksheet $sheet, Collection $rentals): void
     {
-        $sheet->mergeCells('A1:U1');
+        $sheet->mergeCells('A1:Z1');
         $sheet->setCellValue('A1', 'REKAP & PROFILING PELANGGAN');
-        $sheet->getStyle('A1:U1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle('A1:U1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
+        $sheet->getStyle('A1:Z1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:Z1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::DARK_BG);
         $sheet->getRowDimension(1)->setRowHeight(28);
         $sheet->getStyle('A1')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setIndent(1);
 
@@ -659,6 +659,12 @@ class ExcelExportService
                     'email' => $latest->email ?: '-',
                     'sosmed' => $latest->sosial_media ?: '-',
                     'alamat' => $latest->alamat ?: '-',
+                    'provinsi' => $latest->provinsi ?: '-',
+                    'kabupaten' => $latest->kabupaten ?: '-',
+                    'kecamatan' => $latest->kecamatan ?: '-',
+                    'kelurahan' => $latest->kelurahan ?: '-',
+                    'detail_alamat' => $latest->detail_alamat ?: '-',
+                    'koordinat' => ($latest->latitude && $latest->longitude) ? ($latest->latitude . ', ' . $latest->longitude) : '-',
                     'segment' => $segment,
                     'tier' => $tierLabel,
                     'fav_unit' => $favUnit,
@@ -721,33 +727,38 @@ class ExcelExportService
         $this->styleTotalRow($sheet, "A{$rSeg}:E{$rSeg}");
         $this->applyThinBorders($sheet, "A{$segHeaderRow}:E{$rSeg}");
 
-        // ===== TABEL PROFILING PELANGGAN LENGKAP (21 KOLOM, ROW 18+) =====
+        // ===== TABEL PROFILING PELANGGAN LENGKAP (26 KOLOM TERSTRUKTUR, ROW 18+) =====
         $headerRow = 18;
         $headers = [
             'NO',
-            'NAMA PELANGGAN',
-            'NO. WHATSAPP',
+            'NAMA_PELANGGAN',
+            'NO_WHATSAPP',
             'EMAIL',
-            'SOSIAL MEDIA',
-            'ALAMAT / DOMISILI',
+            'SOSIAL_MEDIA',
+            'PROVINSI',
+            'KABUPATEN',
+            'KECAMATAN',
+            'KELURAHAN',
+            'DETAIL_ALAMAT',
+            'KOORDINAT',
             'SEGMEN',
-            'TIER LOYALTY',
-            'UNIT FAVORIT',
-            'TUJUAN SEWA (RIWAYAT)',
-            'METODE FAVORIT',
-            'JML SEWA',
-            'TOTAL JAM',
-            'AVG JAM',
-            'TOTAL BELANJA (RP)',
-            'AVG BELANJA (RP)',
-            'TOTAL DISKON (RP)',
-            'TOTAL DENDA (RP)',
+            'TIER_LOYALTY',
+            'UNIT_FAVORIT',
+            'TUJUAN_SEWA',
+            'METODE_FAVORIT',
+            'JML_SEWA',
+            'TOTAL_JAM',
+            'AVG_JAM',
+            'TOTAL_BELANJA_RP',
+            'AVG_BELANJA_RP',
+            'TOTAL_DISKON_RP',
+            'TOTAL_DENDA_RP',
             'KEDISIPLINAN',
-            'SEWA PERTAMA',
-            'SEWA TERAKHIR',
+            'SEWA_PERTAMA',
+            'SEWA_TERAKHIR',
         ];
         $sheet->fromArray($headers, null, "A{$headerRow}");
-        $this->styleHeaderRow($sheet, "A{$headerRow}:U{$headerRow}");
+        $this->styleHeaderRow($sheet, "A{$headerRow}:Z{$headerRow}");
         $sheet->freezePane('A19');
 
         $dataStart = $headerRow + 1;
@@ -759,7 +770,12 @@ class ExcelExportService
                 '',
                 $c['email'],
                 $c['sosmed'],
-                $c['alamat'],
+                $c['provinsi'],
+                $c['kabupaten'],
+                $c['kecamatan'],
+                $c['kelurahan'],
+                $c['detail_alamat'] !== '-' ? $c['detail_alamat'] : $c['alamat'],
+                $c['koordinat'],
                 $c['segment'],
                 $c['tier'],
                 $c['fav_unit'],
@@ -779,15 +795,15 @@ class ExcelExportService
             $sheet->getRowDimension($row)->setRowHeight(21);
             $sheet->setCellValueExplicit("C{$row}", $c['no_wa'], DataType::TYPE_STRING);
             $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("G{$row}:H{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("K{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("L{$row}:R{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("S{$row}:U{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("L{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
-            $sheet->getStyle("M{$row}:N{$row}")->getNumberFormat()->setFormatCode(self::DEC_FORMAT);
-            $sheet->getStyle("O{$row}:R{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("L{$row}:M{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("P{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("Q{$row}:W{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("X{$row}:Z{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("Q{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
+            $sheet->getStyle("R{$row}:S{$row}")->getNumberFormat()->setFormatCode(self::DEC_FORMAT);
+            $sheet->getStyle("T{$row}:W{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
             if ($idx % 2 === 1) {
-                $sheet->getStyle("A{$row}:U{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+                $sheet->getStyle("A{$row}:Z{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
             }
             $row++;
         }
@@ -795,18 +811,18 @@ class ExcelExportService
 
         if ($dataEnd >= $dataStart) {
             $sheet->setCellValue("A{$row}", 'TOTAL');
-            $sheet->setCellValue("L{$row}", "=SUM(L{$dataStart}:L{$dataEnd})");
-            $sheet->setCellValue("M{$row}", "=SUM(M{$dataStart}:M{$dataEnd})");
-            $sheet->setCellValue("O{$row}", "=SUM(O{$dataStart}:O{$dataEnd})");
             $sheet->setCellValue("Q{$row}", "=SUM(Q{$dataStart}:Q{$dataEnd})");
             $sheet->setCellValue("R{$row}", "=SUM(R{$dataStart}:R{$dataEnd})");
-            $sheet->getStyle("L{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
-            $sheet->getStyle("M{$row}")->getNumberFormat()->setFormatCode(self::DEC_FORMAT);
-            $sheet->getStyle("O{$row}:R{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-            $sheet->getStyle("L{$row}:R{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $this->styleTotalRow($sheet, "A{$row}:U{$row}");
-            $this->applyThinBorders($sheet, "A{$headerRow}:U{$row}");
-            $sheet->setAutoFilter("A{$headerRow}:U{$dataEnd}");
+            $sheet->setCellValue("T{$row}", "=SUM(T{$dataStart}:T{$dataEnd})");
+            $sheet->setCellValue("V{$row}", "=SUM(V{$dataStart}:V{$dataEnd})");
+            $sheet->setCellValue("W{$row}", "=SUM(W{$dataStart}:W{$dataEnd})");
+            $sheet->getStyle("Q{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
+            $sheet->getStyle("R{$row}")->getNumberFormat()->setFormatCode(self::DEC_FORMAT);
+            $sheet->getStyle("T{$row}:W{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("Q{$row}:W{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $this->styleTotalRow($sheet, "A{$row}:Z{$row}");
+            $this->applyThinBorders($sheet, "A{$headerRow}:Z{$row}");
+            $sheet->setAutoFilter("A{$headerRow}:Z{$dataEnd}");
 
             $sheetTitle = $this->quotedSheetTitle($sheet);
 
@@ -826,9 +842,9 @@ class ExcelExportService
             $sheet->addChart($this->makeColumnChart(
                 'chart_top_customers',
                 'Top 10 Pelanggan Berdasarkan Total Belanja (Rp)',
-                "{$sheetTitle}!\$O\${$headerRow}",
+                "{$sheetTitle}!\$T\${$headerRow}",
                 "{$sheetTitle}!\$B\${$dataStart}:\$B\${$topEnd}",
-                "{$sheetTitle}!\$O\${$dataStart}:\$O\${$topEnd}",
+                "{$sheetTitle}!\$T\${$dataStart}:\$T\${$topEnd}",
                 'M3',
                 'U16',
                 DataSeries::DIRECTION_BAR
@@ -841,30 +857,35 @@ class ExcelExportService
             'C' => 17,
             'D' => 26,
             'E' => 18,
-            'F' => 30,
-            'G' => 12,
-            'H' => 16,
+            'F' => 16,
+            'G' => 18,
+            'H' => 20,
             'I' => 20,
-            'J' => 24,
-            'K' => 15,
+            'J' => 30,
+            'K' => 22,
             'L' => 11,
-            'M' => 12,
-            'N' => 11,
-            'O' => 20,
-            'P' => 19,
-            'Q' => 18,
-            'R' => 18,
-            'S' => 19,
-            'T' => 14,
-            'U' => 14,
+            'M' => 16,
+            'N' => 20,
+            'O' => 24,
+            'P' => 15,
+            'Q' => 11,
+            'R' => 12,
+            'S' => 11,
+            'T' => 20,
+            'U' => 19,
+            'V' => 18,
+            'W' => 18,
+            'X' => 19,
+            'Y' => 14,
+            'Z' => 14,
         ]);
-        $sheet->getStyle("F{$dataStart}:F{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("J{$dataStart}:J{$row}")->getAlignment()->setWrapText(true);
+        $sheet->getStyle("O{$dataStart}:O{$row}")->getAlignment()->setWrapText(true);
     }
 
     private function fillTransactionsSheet(Worksheet $sheet, Collection $rentals, int $headerRow): void
     {
-        // Flat AI-ready tabular dataset (Row 1 = clean snake-like uppercase headers, ISO dates, numeric values)
+        // Flat AI-ready tabular dataset (Row 1 = clean headers, structured address, ISO dates, numeric values)
         $headers = [
             'NO',
             'KODE_BOOKING',
@@ -873,7 +894,12 @@ class ExcelExportService
             'PELANGGAN',
             'WHATSAPP',
             'EMAIL',
-            'ALAMAT',
+            'PROVINSI',
+            'KABUPATEN',
+            'KECAMATAN',
+            'KELURAHAN',
+            'DETAIL_ALAMAT',
+            'KOORDINAT',
             'TUJUAN_SEWA',
             'UNIT_SEWA',
             'WAKTU_MULAI',
@@ -890,7 +916,7 @@ class ExcelExportService
         ];
 
         $sheet->fromArray($headers, null, "A{$headerRow}");
-        $this->styleHeaderRow($sheet, "A{$headerRow}:U{$headerRow}");
+        $this->styleHeaderRow($sheet, "A{$headerRow}:Z{$headerRow}");
         $sheet->freezePane('A' . ($headerRow + 1));
 
         $dataStart = $headerRow + 1;
@@ -900,6 +926,7 @@ class ExcelExportService
             $durasi = ($r->waktu_mulai && $r->waktu_selesai)
                 ? abs(Carbon::parse($r->waktu_selesai)->diffInHours(Carbon::parse($r->waktu_mulai)))
                 : 0;
+            $coord = ($r->latitude && $r->longitude) ? ($r->latitude . ', ' . $r->longitude) : '-';
 
             $sheet->fromArray([
                 $idx + 1,
@@ -909,7 +936,12 @@ class ExcelExportService
                 $r->nama,
                 '',
                 $r->email ?: '-',
-                $r->alamat ?: '-',
+                $r->provinsi ?: '-',
+                $r->kabupaten ?: '-',
+                $r->kecamatan ?: '-',
+                $r->kelurahan ?: '-',
+                $r->detail_alamat ?: ($r->alamat ?: '-'),
+                $coord,
                 $r->tujuan_sewa ?: '-',
                 $unitNames ?: ('Unit #' . $r->unit_id),
                 $r->waktu_mulai ? $r->waktu_mulai->format('Y-m-d H:i') : '-',
@@ -929,14 +961,14 @@ class ExcelExportService
             $sheet->setCellValueExplicit("F{$row}", (string) ($r->no_wa ?? '-'), DataType::TYPE_STRING);
             $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("C{$row}:D{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("K{$row}:L{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("M{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("N{$row}:O{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("M{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
-            $sheet->getStyle("Q{$row}:U{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-            $sheet->getStyle("Q{$row}:U{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("P{$row}:Q{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("R{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("S{$row}:T{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("R{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
+            $sheet->getStyle("V{$row}:Z{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("V{$row}:Z{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             if ($idx % 2 === 1) {
-                $sheet->getStyle("A{$row}:U{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
+                $sheet->getStyle("A{$row}:Z{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
             }
             $row++;
         }
@@ -944,19 +976,19 @@ class ExcelExportService
 
         if ($dataEnd >= $dataStart) {
             $sheet->setCellValue("A{$row}", 'TOTAL');
-            $sheet->setCellValue("M{$row}", "=SUM(M{$dataStart}:M{$dataEnd})");
-            $sheet->setCellValue("Q{$row}", "=SUM(Q{$dataStart}:Q{$dataEnd})");
             $sheet->setCellValue("R{$row}", "=SUM(R{$dataStart}:R{$dataEnd})");
-            $sheet->setCellValue("S{$row}", "=SUM(S{$dataStart}:S{$dataEnd})");
-            $sheet->setCellValue("T{$row}", "=SUM(T{$dataStart}:T{$dataEnd})");
-            $sheet->setCellValue("U{$row}", "=SUM(U{$dataStart}:U{$dataEnd})");
-            $sheet->getStyle("M{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
-            $sheet->getStyle("Q{$row}:U{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
-            $sheet->getStyle("M{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("Q{$row}:U{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $this->styleTotalRow($sheet, "A{$row}:U{$row}");
-            $this->applyThinBorders($sheet, "A{$headerRow}:U{$row}");
-            $sheet->setAutoFilter("A{$headerRow}:U{$dataEnd}");
+            $sheet->setCellValue("V{$row}", "=SUM(V{$dataStart}:V{$dataEnd})");
+            $sheet->setCellValue("W{$row}", "=SUM(W{$dataStart}:W{$dataEnd})");
+            $sheet->setCellValue("X{$row}", "=SUM(X{$dataStart}:X{$dataEnd})");
+            $sheet->setCellValue("Y{$row}", "=SUM(Y{$dataStart}:Y{$dataEnd})");
+            $sheet->setCellValue("Z{$row}", "=SUM(Z{$dataStart}:Z{$dataEnd})");
+            $sheet->getStyle("R{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
+            $sheet->getStyle("V{$row}:Z{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            $sheet->getStyle("R{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("V{$row}:Z{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $this->styleTotalRow($sheet, "A{$row}:Z{$row}");
+            $this->applyThinBorders($sheet, "A{$headerRow}:Z{$row}");
+            $sheet->setAutoFilter("A{$headerRow}:Z{$dataEnd}");
         }
 
         $this->setExplicitWidths($sheet, [
@@ -967,22 +999,28 @@ class ExcelExportService
             'E' => 24,
             'F' => 17,
             'G' => 26,
-            'H' => 30,
-            'I' => 20,
-            'J' => 26,
-            'K' => 18,
-            'L' => 18,
-            'M' => 13,
-            'N' => 12,
-            'O' => 14,
-            'P' => 24,
-            'Q' => 19,
-            'R' => 18,
-            'S' => 19,
-            'T' => 18,
-            'U' => 20,
+            'H' => 16,
+            'I' => 18,
+            'J' => 20,
+            'K' => 20,
+            'L' => 30,
+            'M' => 22,
+            'N' => 20,
+            'O' => 26,
+            'P' => 18,
+            'Q' => 18,
+            'R' => 13,
+            'S' => 12,
+            'T' => 14,
+            'U' => 24,
+            'V' => 19,
+            'W' => 18,
+            'X' => 19,
+            'Y' => 18,
+            'Z' => 20,
         ]);
-        $sheet->getStyle("H{$dataStart}:J{$row}")->getAlignment()->setWrapText(true);
+        $sheet->getStyle("L{$dataStart}:L{$row}")->getAlignment()->setWrapText(true);
+        $sheet->getStyle("O{$dataStart}:O{$row}")->getAlignment()->setWrapText(true);
     }
 
     private function makeColumnChart(

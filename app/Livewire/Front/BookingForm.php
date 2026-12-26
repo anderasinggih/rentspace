@@ -13,6 +13,8 @@ use Livewire\Component;
 class BookingForm extends Component
 {
     public $nik, $nama, $email, $alamat, $no_wa, $sosial_media, $tujuan_sewa = '';
+    public $latitude = null, $longitude = null;
+    public $provinsi = '', $kabupaten = '', $kecamatan = '', $kelurahan = '', $detail_alamat = '';
     public $waktu_mulai, $waktu_selesai;
     public $tanggal_mulai, $jam_mulai, $tanggal_selesai;
     public $admin_customer_search = '';
@@ -590,14 +592,39 @@ class BookingForm extends Component
         $this->grand_total = max(0, $this->subtotal - $this->potongan_diskon);
     }
 
+    private function composeFullAddress(): string
+    {
+        $parts = array_filter([
+            trim((string) $this->detail_alamat),
+            trim((string) $this->kelurahan) !== '' ? ('Kel. ' . trim((string) $this->kelurahan)) : '',
+            trim((string) $this->kecamatan) !== '' ? ('Kec. ' . trim((string) $this->kecamatan)) : '',
+            trim((string) $this->kabupaten),
+            trim((string) $this->provinsi),
+        ], fn ($v) => $v !== '');
+
+        return implode(', ', $parts);
+    }
+
     public function submit()
     {
+        $composed = $this->composeFullAddress();
+        if ($composed !== '') {
+            $this->alamat = $composed;
+        }
+
         $this->validate([
             'nama' => 'required',
             'email' => 'required|email',
             'no_wa' => 'required|numeric',
             'alamat' => 'required',
             'tujuan_sewa' => 'nullable|string|max:120',
+            'provinsi' => 'nullable|string|max:80',
+            'kabupaten' => 'nullable|string|max:80',
+            'kecamatan' => 'nullable|string|max:80',
+            'kelurahan' => 'nullable|string|max:80',
+            'detail_alamat' => 'nullable|string|max:180',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
             'waktu_mulai' => 'required|date',
             'waktu_selesai' => 'required|date|after:waktu_mulai',
             'selected_unit_ids' => 'required|array|min:1',
@@ -638,6 +665,13 @@ class BookingForm extends Component
             'nama' => strtoupper($this->nama),
             'email' => strtolower($this->email),
             'alamat' => strtoupper($this->alamat),
+            'latitude' => $this->latitude !== null && $this->latitude !== '' ? (float) $this->latitude : null,
+            'longitude' => $this->longitude !== null && $this->longitude !== '' ? (float) $this->longitude : null,
+            'provinsi' => trim((string) $this->provinsi) !== '' ? trim((string) $this->provinsi) : null,
+            'kabupaten' => trim((string) $this->kabupaten) !== '' ? trim((string) $this->kabupaten) : null,
+            'kecamatan' => trim((string) $this->kecamatan) !== '' ? trim((string) $this->kecamatan) : null,
+            'kelurahan' => trim((string) $this->kelurahan) !== '' ? trim((string) $this->kelurahan) : null,
+            'detail_alamat' => trim((string) $this->detail_alamat) !== '' ? trim((string) $this->detail_alamat) : null,
             'tujuan_sewa' => trim((string) $this->tujuan_sewa) !== '' ? trim((string) $this->tujuan_sewa) : null,
             'sosial_media' => $this->sosial_media,
             'no_wa' => $this->no_wa,
