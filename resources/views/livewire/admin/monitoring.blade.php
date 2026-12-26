@@ -371,12 +371,8 @@
                                     Detail
                                 </button>
                                 @if(in_array(auth()->user()->role, ['admin', 'staff']))
-                                    <button type="button" wire:click="finishWithoutDenda({{ $rental->id }})" wire:confirm="Selesaikan sewa tanpa denda?"
-                                        class="h-8 px-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium hover:bg-emerald-500 hover:text-white transition cursor-pointer">
-                                        Selesai (Tanpa Denda)
-                                    </button>
                                     <button type="button" wire:click="openDendaModal({{ $rental->id }})"
-                                        class="h-8 px-3 rounded-lg text-[11px] font-medium transition cursor-pointer {{ $isOverdue ? 'bg-rose-500 text-white hover:opacity-90' : 'bg-primary text-primary-foreground hover:opacity-90' }}">
+                                        class="h-8 px-3.5 rounded-lg text-[11px] font-medium transition cursor-pointer {{ $isOverdue ? 'bg-rose-500 text-white hover:opacity-90' : 'bg-primary text-primary-foreground hover:opacity-90' }}">
                                         Validasi Kembali
                                     </button>
                                 @endif
