@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Chart\Chart;
 use PhpOffice\PhpSpreadsheet\Chart\DataSeries;
 use PhpOffice\PhpSpreadsheet\Chart\DataSeriesValues;
@@ -33,6 +34,9 @@ class ExcelExportService
     private const INT_FORMAT = '#,##0';
     private const DEC_FORMAT = '#,##0.0';
     private const PERCENT_FORMAT = '0.0%';
+    private const DATE_FORMAT = 'yyyy-mm-dd';
+    private const DATETIME_FORMAT = 'yyyy-mm-dd hh:mm';
+    private const MONTH_FORMAT = 'mmm yyyy';
 
     public function __construct(
         private DashboardAnalyticsService $analytics
@@ -344,13 +348,14 @@ class ExcelExportService
                 $mEnd = $mStart->copy()->endOfMonth()->endOfDay();
                 $bucket = $rentals->filter(fn ($r) => $r->paid_at && $r->paid_at->between($mStart, $mEnd));
                 $sheet->fromArray([
-                    $mStart->format('Y-m'),
+                    ExcelDate::PHPToExcel($mStart),
                     $bucket->count(),
                     round((float) $bucket->sum('grand_total')),
                     round((float) $bucket->sum('potongan_diskon')),
                     round((float) $bucket->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0))),
                 ], null, "A{$row}");
                 $sheet->getRowDimension($row)->setRowHeight(20);
+                $sheet->getStyle("A{$row}")->getNumberFormat()->setFormatCode(self::MONTH_FORMAT);
                 $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
                 $sheet->getStyle("C{$row}:E{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
@@ -366,13 +371,14 @@ class ExcelExportService
                 $key = $cursor->format('Y-m-d');
                 $bucket = $byDay->get($key, collect());
                 $sheet->fromArray([
-                    $key,
+                    ExcelDate::PHPToExcel($cursor),
                     $bucket->count(),
                     round((float) $bucket->sum('grand_total')),
                     round((float) $bucket->sum('potongan_diskon')),
                     round((float) $bucket->sum(fn ($r) => (float) ($r->denda ?? 0) + (float) ($r->denda_kerusakan ?? 0))),
                 ], null, "A{$row}");
                 $sheet->getRowDimension($row)->setRowHeight(20);
+                $sheet->getStyle("A{$row}")->getNumberFormat()->setFormatCode(self::DATE_FORMAT);
                 $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
                 $sheet->getStyle("C{$row}:E{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
@@ -448,14 +454,14 @@ class ExcelExportService
             ));
         }
 
-        // Precision column widths (zero truncation, zero ###)
+        // Balanced compact column widths (no oversized gaps, no ###)
         $this->setExplicitWidths($sheet, [
-            'A' => 36,
-            'B' => 22,
-            'C' => 24,
-            'D' => 22,
-            'E' => 34,
-            'F' => 3,
+            'A' => 28,
+            'B' => 17,
+            'C' => 19,
+            'D' => 17,
+            'E' => 26,
+            'F' => 2,
         ]);
         $sheet->getStyle('E6:E' . $row)->getAlignment()->setWrapText(true);
     }
@@ -586,16 +592,16 @@ class ExcelExportService
         }
 
         $this->setExplicitWidths($sheet, [
-            'A' => 7,
-            'B' => 24,
-            'C' => 16,
-            'D' => 12,
-            'E' => 14,
-            'F' => 13,
-            'G' => 23,
-            'H' => 23,
-            'I' => 12,
-            'J' => 3,
+            'A' => 5,
+            'B' => 20,
+            'C' => 13,
+            'D' => 10,
+            'E' => 11,
+            'F' => 10,
+            'G' => 18,
+            'H' => 18,
+            'I' => 10,
+            'J' => 2,
         ]);
     }
 
@@ -678,8 +684,8 @@ class ExcelExportService
                     'discount' => $totalDiscount,
                     'denda' => $totalDenda,
                     'late_profile' => $lateCount > 0 ? "Pernah Telat ({$lateCount}x)" : 'Tepat Waktu',
-                    'first_at' => $first && $first->paid_at ? $first->paid_at->format('Y-m-d') : '-',
-                    'last_at' => $latest && $latest->paid_at ? $latest->paid_at->format('Y-m-d') : '-',
+                    'first_at' => $first && $first->paid_at ? ExcelDate::PHPToExcel($first->paid_at->copy()->startOfDay()) : null,
+                    'last_at' => $latest && $latest->paid_at ? ExcelDate::PHPToExcel($latest->paid_at->copy()->startOfDay()) : null,
                 ];
             })
             ->sortByDesc('spent')
@@ -802,6 +808,12 @@ class ExcelExportService
             $sheet->getStyle("Q{$row}")->getNumberFormat()->setFormatCode(self::INT_FORMAT);
             $sheet->getStyle("R{$row}:S{$row}")->getNumberFormat()->setFormatCode(self::DEC_FORMAT);
             $sheet->getStyle("T{$row}:W{$row}")->getNumberFormat()->setFormatCode(self::MONEY_FORMAT);
+            if ($c['first_at'] !== null) {
+                $sheet->getStyle("Y{$row}")->getNumberFormat()->setFormatCode(self::DATE_FORMAT);
+            }
+            if ($c['last_at'] !== null) {
+                $sheet->getStyle("Z{$row}")->getNumberFormat()->setFormatCode(self::DATE_FORMAT);
+            }
             if ($idx % 2 === 1) {
                 $sheet->getStyle("A{$row}:Z{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA_BG);
             }
@@ -852,32 +864,32 @@ class ExcelExportService
         }
 
         $this->setExplicitWidths($sheet, [
-            'A' => 7,
-            'B' => 24,
-            'C' => 17,
-            'D' => 26,
-            'E' => 18,
-            'F' => 16,
-            'G' => 18,
-            'H' => 20,
-            'I' => 20,
-            'J' => 30,
-            'K' => 22,
-            'L' => 11,
-            'M' => 16,
-            'N' => 20,
-            'O' => 24,
-            'P' => 15,
-            'Q' => 11,
-            'R' => 12,
-            'S' => 11,
-            'T' => 20,
-            'U' => 19,
-            'V' => 18,
-            'W' => 18,
-            'X' => 19,
-            'Y' => 14,
-            'Z' => 14,
+            'A' => 5,
+            'B' => 20,
+            'C' => 15,
+            'D' => 22,
+            'E' => 14,
+            'F' => 14,
+            'G' => 15,
+            'H' => 16,
+            'I' => 16,
+            'J' => 24,
+            'K' => 18,
+            'L' => 10,
+            'M' => 13,
+            'N' => 17,
+            'O' => 18,
+            'P' => 12,
+            'Q' => 9,
+            'R' => 10,
+            'S' => 9,
+            'T' => 17,
+            'U' => 16,
+            'V' => 15,
+            'W' => 15,
+            'X' => 16,
+            'Y' => 12,
+            'Z' => 12,
         ]);
         $sheet->getStyle("J{$dataStart}:J{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("O{$dataStart}:O{$row}")->getAlignment()->setWrapText(true);
@@ -931,8 +943,8 @@ class ExcelExportService
             $sheet->fromArray([
                 $idx + 1,
                 $r->booking_code ?? ('#' . $r->id),
-                $r->created_at ? $r->created_at->format('Y-m-d H:i') : '-',
-                $r->paid_at ? $r->paid_at->format('Y-m-d H:i') : '-',
+                $r->created_at ? ExcelDate::PHPToExcel($r->created_at) : null,
+                $r->paid_at ? ExcelDate::PHPToExcel($r->paid_at) : null,
                 $r->nama,
                 '',
                 $r->email ?: '-',
@@ -944,8 +956,8 @@ class ExcelExportService
                 $coord,
                 $r->tujuan_sewa ?: '-',
                 $unitNames ?: ('Unit #' . $r->unit_id),
-                $r->waktu_mulai ? $r->waktu_mulai->format('Y-m-d H:i') : '-',
-                $r->waktu_selesai ? $r->waktu_selesai->format('Y-m-d H:i') : '-',
+                $r->waktu_mulai ? ExcelDate::PHPToExcel($r->waktu_mulai) : null,
+                $r->waktu_selesai ? ExcelDate::PHPToExcel($r->waktu_selesai) : null,
                 $durasi,
                 $this->normalizeMethodLabel($r->metode_pembayaran),
                 strtoupper((string) $r->status),
@@ -960,7 +972,9 @@ class ExcelExportService
             $sheet->getRowDimension($row)->setRowHeight(21);
             $sheet->setCellValueExplicit("F{$row}", (string) ($r->no_wa ?? '-'), DataType::TYPE_STRING);
             $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("C{$row}:D{$row}")->getNumberFormat()->setFormatCode(self::DATETIME_FORMAT);
             $sheet->getStyle("C{$row}:D{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("P{$row}:Q{$row}")->getNumberFormat()->setFormatCode(self::DATETIME_FORMAT);
             $sheet->getStyle("P{$row}:Q{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("R{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             $sheet->getStyle("S{$row}:T{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -992,32 +1006,32 @@ class ExcelExportService
         }
 
         $this->setExplicitWidths($sheet, [
-            'A' => 7,
-            'B' => 16,
-            'C' => 18,
-            'D' => 18,
-            'E' => 24,
-            'F' => 17,
-            'G' => 26,
-            'H' => 16,
-            'I' => 18,
-            'J' => 20,
-            'K' => 20,
-            'L' => 30,
-            'M' => 22,
-            'N' => 20,
-            'O' => 26,
-            'P' => 18,
-            'Q' => 18,
-            'R' => 13,
-            'S' => 12,
-            'T' => 14,
-            'U' => 24,
-            'V' => 19,
-            'W' => 18,
-            'X' => 19,
-            'Y' => 18,
-            'Z' => 20,
+            'A' => 5,
+            'B' => 14,
+            'C' => 16,
+            'D' => 16,
+            'E' => 20,
+            'F' => 15,
+            'G' => 22,
+            'H' => 14,
+            'I' => 15,
+            'J' => 16,
+            'K' => 16,
+            'L' => 24,
+            'M' => 18,
+            'N' => 16,
+            'O' => 22,
+            'P' => 16,
+            'Q' => 16,
+            'R' => 11,
+            'S' => 10,
+            'T' => 12,
+            'U' => 18,
+            'V' => 16,
+            'W' => 15,
+            'X' => 16,
+            'Y' => 15,
+            'Z' => 17,
         ]);
         $sheet->getStyle("L{$dataStart}:L{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("O{$dataStart}:O{$row}")->getAlignment()->setWrapText(true);

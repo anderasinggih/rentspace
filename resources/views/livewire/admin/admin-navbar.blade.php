@@ -39,7 +39,7 @@
          x-transition:leave-start="opacity-100"
          x-transition:leave-end="opacity-0"
          x-cloak
-         class="fixed inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-xs z-40">
+         class="fixed inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-xs z-[70]">
     </div>
 
     <!-- Unified More Sheet / Popover (Upward from Floating Dock) -->
@@ -52,7 +52,7 @@
          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
          x-transition:leave-end="opacity-0 translate-y-2 scale-95"
          x-cloak
-         class="fixed left-3 right-3 max-w-[340px] mx-auto z-50 apple-floating-glass rounded-2xl border border-border shadow-2xl overflow-hidden"
+         class="fixed left-3 right-3 max-w-[340px] mx-auto z-[80] apple-floating-glass rounded-2xl border border-border shadow-2xl overflow-hidden"
          style="bottom: 84px;">
 
         <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-border">
@@ -125,7 +125,7 @@
     </div>
 
     <!-- Unified Floating Bottom Dock (Mobile & Desktop, LVN Cloud OLED Glass) -->
-    <div class="fixed inset-x-0 z-50 px-3 pointer-events-none"
+    <div class="fixed inset-x-0 z-[80] px-3 pointer-events-none"
          style="bottom: 20px;">
         <nav aria-label="Admin Navigation"
              class="pointer-events-auto mx-auto max-w-[400px] h-[56px] p-[4px] rounded-full apple-floating-glass grid grid-cols-5 items-center select-none">
