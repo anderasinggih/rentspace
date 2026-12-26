@@ -372,94 +372,270 @@
                             @error('nama') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
 
-                        <!-- Alamat Domisili + Leaflet Location Picker (Auto-Parse Wilayah) -->
+                        <!-- Alamat Domisili + Compact Modal Map Picker (Auto-Parse Wilayah) -->
                         @php
                             $defaultLat = (float) (\App\Models\Setting::getVal('admin_map_lat') ?: \App\Services\SeoService::GEO_LAT);
                             $defaultLng = (float) (\App\Models\Setting::getVal('admin_map_lng') ?: \App\Services\SeoService::GEO_LNG);
                         @endphp
                         <div class="sm:col-span-2 space-y-3"
-                            x-data="addressMapPicker({ defaultLat: {{ $defaultLat }}, defaultLng: {{ $defaultLng }} })"
-                            x-init="initPicker()"
-                            x-effect="if (step === 2) { ensureMapReady(); }">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div>
-                                    <label class="text-sm font-semibold leading-none text-foreground">Alamat Domisili (Pilih Titik di Peta)</label>
-                                    <p class="text-[11px] text-muted-foreground mt-1">Klik/geser pin di peta atau tekan Lokasi Saya — Provinsi, Kabupaten, Kecamatan &amp; Kelurahan terisi otomatis.</p>
-                                </div>
-                                <button type="button" @click="useMyLocation()" :disabled="locating"
-                                    class="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-primary/10 text-primary border border-primary/25 text-xs font-bold hover:bg-primary hover:text-primary-foreground transition-all shrink-0">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
-                                    <span x-text="locating ? 'Mencari GPS...' : 'Lokasi Saya (GPS)'"></span>
-                                </button>
-                            </div>
+                            x-data="{
+                                mapModalOpen: false,
+                                map: null,
+                                marker: null,
+                                defaultLat: {{ $defaultLat }},
+                                defaultLng: {{ $defaultLng }},
+                                lat: null,
+                                lng: null,
+                                loadingAddress: false,
+                                locating: false,
+                                searching: false,
+                                parsedOk: false,
+                                parsedPreview: '',
+                                geoError: '',
+                                searchQuery: '',
+                                searchResults: [],
+                                initPicker() {
+                                    this.lat = $wire.get('latitude') || null;
+                                    this.lng = $wire.get('longitude') || null;
+                                },
+                                loadLeaflet() {
+                                    return new Promise((resolve) => {
+                                        if (window.L) return resolve(window.L);
+                                        if (!document.getElementById('leaflet-css-cdn')) {
+                                            const l = document.createElement('link');
+                                            l.id = 'leaflet-css-cdn';
+                                            l.rel = 'stylesheet';
+                                            l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+                                            document.head.appendChild(l);
+                                        }
+                                        if (document.getElementById('leaflet-js-cdn')) {
+                                            const t = setInterval(() => { if (window.L) { clearInterval(t); resolve(window.L); } }, 80);
+                                            return;
+                                        }
+                                        const s = document.createElement('script');
+                                        s.id = 'leaflet-js-cdn';
+                                        s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                                        s.onload = () => resolve(window.L);
+                                        document.head.appendChild(s);
+                                    });
+                                },
+                                async openMapModal() {
+                                    this.mapModalOpen = true;
+                                    await this.loadLeaflet();
+                                    this.$nextTick(() => {
+                                        const el = document.getElementById('booking-modal-map');
+                                        if (!el) return;
+                                        if (this.map) {
+                                            setTimeout(() => this.map.invalidateSize(), 150);
+                                            return;
+                                        }
+                                        const startLat = this.lat ? parseFloat(this.lat) : this.defaultLat;
+                                        const startLng = this.lng ? parseFloat(this.lng) : this.defaultLng;
+                                        this.map = window.L.map(el, { center: [startLat, startLng], zoom: this.lat ? 17 : 14, maxZoom: 21 });
+                                        window.L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                                            subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                                            maxZoom: 21,
+                                            maxNativeZoom: 20,
+                                            detectRetina: true,
+                                            attribution: '&copy; Google Maps'
+                                        }).addTo(this.map);
+                                        const pinIcon = window.L.divIcon({
+                                            className: 'rs-picker-pin',
+                                            html: '<div style=&quot;width:18px;height:18px;border-radius:9999px;background:#0a84ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,0.28),0 4px 10px rgba(0,0,0,0.45);&quot;></div>',
+                                            iconSize: [18, 18],
+                                            iconAnchor: [9, 9]
+                                        });
+                                        this.marker = window.L.marker([startLat, startLng], { draggable: true, icon: pinIcon }).addTo(this.map);
+                                        this.map.on('click', (e) => this.setPoint(e.latlng.lat, e.latlng.lng, false));
+                                        this.marker.on('dragend', () => {
+                                            const p = this.marker.getLatLng();
+                                            this.setPoint(p.lat, p.lng, false);
+                                        });
+                                        setTimeout(() => this.map.invalidateSize(), 200);
+                                    });
+                                },
+                                async setPoint(lat, lng, moveMap = true) {
+                                    this.lat = Number(lat).toFixed(7);
+                                    this.lng = Number(lng).toFixed(7);
+                                    this.geoError = '';
+                                    this.parsedOk = false;
+                                    if (this.marker) this.marker.setLatLng([lat, lng]);
+                                    if (this.map && moveMap) this.map.setView([lat, lng], 17);
+                                    $wire.set('latitude', this.lat, false);
+                                    $wire.set('longitude', this.lng, false);
+                                    this.loadingAddress = true;
+                                    try {
+                                        const resp = await fetch('/geo/reverse?lat=' + encodeURIComponent(this.lat) + '&lng=' + encodeURIComponent(this.lng));
+                                        const data = await resp.json();
+                                        if (data && data.ok) {
+                                            $wire.set('provinsi', data.provinsi || '', false);
+                                            $wire.set('kabupaten', data.kabupaten || '', false);
+                                            $wire.set('kecamatan', data.kecamatan || '', false);
+                                            $wire.set('kelurahan', data.kelurahan || '', false);
+                                            if (data.detail_alamat) $wire.set('detail_alamat', data.detail_alamat, false);
+                                            if (data.full_address) {
+                                                $wire.set('alamat', data.full_address, false);
+                                                this.parsedPreview = data.full_address;
+                                            }
+                                            this.parsedOk = true;
+                                        } else {
+                                            this.geoError = (data && data.error) ? data.error : 'Koordinat tersimpan. Silakan lengkapi manual.';
+                                        }
+                                    } catch (e) {
+                                        this.geoError = 'Koordinat tersimpan. Silakan lengkapi alamat manual.';
+                                    } finally {
+                                        this.loadingAddress = false;
+                                    }
+                                },
+                                useMyLocation() {
+                                    if (!navigator.geolocation) {
+                                        this.geoError = 'Browser tidak mendukung GPS.';
+                                        return;
+                                    }
+                                    this.locating = true;
+                                    this.geoError = '';
+                                    navigator.geolocation.getCurrentPosition(
+                                        (pos) => {
+                                            this.locating = false;
+                                            this.setPoint(pos.coords.latitude, pos.coords.longitude, true);
+                                        },
+                                        () => {
+                                            this.locating = false;
+                                            this.geoError = 'Izin GPS ditolak. Gunakan tombol Pilih di Peta.';
+                                        },
+                                        { enableHighAccuracy: true, timeout: 10000 }
+                                    );
+                                },
+                                async searchPlace() {
+                                    const q = (this.searchQuery || '').trim();
+                                    if (q.length < 3) return;
+                                    this.searching = true;
+                                    this.searchResults = [];
+                                    try {
+                                        const resp = await fetch('/geo/search?q=' + encodeURIComponent(q));
+                                        const items = await resp.json();
+                                        this.searchResults = Array.isArray(items) ? items : [];
+                                        if (this.searchResults.length === 0) this.geoError = 'Lokasi tidak ditemukan.';
+                                    } catch (e) {
+                                        this.geoError = 'Gagal mencari lokasi.';
+                                    } finally {
+                                        this.searching = false;
+                                    }
+                                },
+                                pickSearchResult(item) {
+                                    this.searchResults = [];
+                                    this.searchQuery = item.display_name;
+                                    this.setPoint(item.lat, item.lng, true);
+                                }
+                            }"
+                            x-init="initPicker()">
 
-                            <!-- Cari Tempat di Peta -->
-                            <div class="relative">
-                                <div class="flex gap-2">
-                                    <input type="text" x-model="searchQuery" @keydown.enter.prevent="searchPlace()"
-                                        placeholder="Cari jalan, kelurahan, atau kampus (misal: Grendeng Purwokerto)..."
-                                        class="flex h-10 flex-1 rounded-xl border border-input bg-background px-3.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                                    <button type="button" @click="searchPlace()" :disabled="searching"
-                                        class="h-10 px-4 rounded-xl border border-border bg-card text-foreground text-xs font-bold hover:bg-muted transition-all shrink-0">
-                                        <span x-text="searching ? '...' : 'Cari'"></span>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-sm font-semibold leading-none text-foreground">Alamat Domisili</label>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" @click="openMapModal()"
+                                        class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-95 transition-all shadow-xs">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                        <span>Pilih di Peta</span>
                                     </button>
-                                </div>
-                                <div x-cloak x-show="searchResults.length > 0"
-                                    class="absolute z-30 left-0 right-0 mt-1 rounded-xl border border-border bg-card shadow-xl divide-y divide-border overflow-hidden max-h-48 overflow-y-auto">
-                                    <template x-for="(item, idx) in searchResults" :key="idx">
-                                        <button type="button" @click="pickSearchResult(item)"
-                                            class="w-full text-left px-3.5 py-2.5 text-xs text-foreground hover:bg-primary/10 transition-colors leading-snug"
-                                            x-text="item.display_name"></button>
-                                    </template>
-                                </div>
-                            </div>
-
-                            <!-- Peta Leaflet Satelit HD -->
-                            <div wire:ignore class="relative rounded-2xl overflow-hidden border border-border bg-muted shadow-sm">
-                                <div id="booking-address-map" class="w-full h-[230px] sm:h-[260px] z-0"></div>
-                                <div x-show="loadingAddress" x-cloak
-                                    class="absolute bottom-3 left-1/2 -translate-x-1/2 z-[500] px-3 py-1.5 rounded-full bg-card/95 border border-border shadow-md text-[11px] font-bold text-primary">
-                                    Membaca alamat dari titik koordinat...
+                                    <button type="button" @click="useMyLocation()" :disabled="locating"
+                                        class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-border bg-background text-foreground text-xs font-semibold hover:bg-muted active:scale-95 transition-all">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+                                        <span x-text="locating ? '...' : 'GPS'"></span>
+                                    </button>
                                 </div>
                             </div>
 
                             <div class="flex items-center justify-between text-[11px] text-muted-foreground" x-show="lat && lng" x-cloak>
-                                <span>Koordinat: <strong class="text-foreground font-mono" x-text="Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5)"></strong></span>
-                                <span class="text-emerald-600 dark:text-emerald-400 font-semibold" x-show="parsedOk">Alamat otomatis terisi</span>
+                                <span>Titik: <strong class="text-foreground font-mono" x-text="Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5)"></strong></span>
+                                <span class="text-emerald-600 dark:text-emerald-400 font-semibold" x-show="parsedOk">Terisi otomatis</span>
                             </div>
                             <p x-show="geoError" x-cloak x-text="geoError" class="text-xs text-amber-600 font-medium"></p>
 
-                            <!-- Field Wilayah Terstruktur (Auto-filled & bisa diedit) -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <!-- Field Wilayah Terstruktur (flat, tanpa dobel kontainer) -->
+                            <div class="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <label class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Provinsi</label>
+                                    <label class="text-[11px] font-semibold text-muted-foreground">Provinsi</label>
                                     <input type="text" wire:model="provinsi" placeholder="Jawa Tengah"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                                 </div>
                                 <div>
-                                    <label class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Kabupaten / Kota</label>
+                                    <label class="text-[11px] font-semibold text-muted-foreground">Kabupaten / Kota</label>
                                     <input type="text" wire:model="kabupaten" placeholder="Banyumas"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                                 </div>
                                 <div>
-                                    <label class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Kecamatan</label>
+                                    <label class="text-[11px] font-semibold text-muted-foreground">Kecamatan</label>
                                     <input type="text" wire:model="kecamatan" placeholder="Purwokerto Utara"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                                 </div>
                                 <div>
-                                    <label class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Kelurahan / Desa</label>
+                                    <label class="text-[11px] font-semibold text-muted-foreground">Kelurahan / Desa</label>
                                     <input type="text" wire:model="kelurahan" placeholder="Grendeng"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                                 </div>
-                                <div class="sm:col-span-2">
-                                    <label class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Jalan, Nomor Rumah, RT/RW &amp; Patokan</label>
+                                <div class="col-span-2">
+                                    <label class="text-[11px] font-semibold text-muted-foreground">Jalan, No. Rumah, RT/RW &amp; Patokan</label>
                                     <input type="text" wire:model="detail_alamat" maxlength="180"
-                                        placeholder="Contoh: Jl. HR Boenyamin No. 12, RT 02/RW 04 (Sebelah Indomaret)"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                        placeholder="Contoh: Jl. HR Boenyamin No. 12, RT 02/RW 04"
+                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                                 </div>
                             </div>
 
                             @error('alamat') <span class="text-xs text-red-500 block">{{ $message }}</span> @enderror
+
+                            <!-- Compact Modal Map Picker (1 container, compact height) -->
+                            <div x-cloak x-show="mapModalOpen" x-transition.opacity
+                                @keydown.escape.window="mapModalOpen = false"
+                                class="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+                                @click.self="mapModalOpen = false">
+                                <div class="w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl overflow-hidden">
+                                    <div class="flex items-center justify-between px-4 py-3 border-b border-border">
+                                        <span class="text-sm font-bold text-foreground">Pilih Titik Alamat</span>
+                                        <button type="button" @click="mapModalOpen = false"
+                                            class="h-7 w-7 rounded-full hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground text-lg leading-none">&times;</button>
+                                    </div>
+
+                                    <div class="p-3 space-y-2.5">
+                                        <div class="relative flex gap-2">
+                                            <input type="text" x-model="searchQuery" @keydown.enter.prevent="searchPlace()"
+                                                placeholder="Cari jalan / kelurahan / kampus..."
+                                                class="flex h-9 flex-1 rounded-xl border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                            <button type="button" @click="searchPlace()" :disabled="searching"
+                                                class="h-9 px-3.5 rounded-xl bg-muted text-foreground text-xs font-bold hover:bg-muted/80 shrink-0"
+                                                x-text="searching ? '...' : 'Cari'"></button>
+                                            <button type="button" @click="useMyLocation()" :disabled="locating" title="Lokasi Saya"
+                                                class="h-9 px-3 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 shrink-0"
+                                                x-text="locating ? '...' : 'GPS'"></button>
+
+                                            <div x-cloak x-show="searchResults.length > 0"
+                                                class="absolute z-[600] top-full left-0 right-0 mt-1 rounded-xl border border-border bg-card shadow-xl divide-y divide-border overflow-hidden max-h-40 overflow-y-auto">
+                                                <template x-for="(item, idx) in searchResults" :key="idx">
+                                                    <button type="button" @click="pickSearchResult(item)"
+                                                        class="w-full text-left px-3 py-2 text-xs text-foreground hover:bg-primary/10 leading-snug"
+                                                        x-text="item.display_name"></button>
+                                                </template>
+                                            </div>
+                                        </div>
+
+                                        <div wire:ignore class="relative rounded-xl overflow-hidden border border-border bg-muted">
+                                            <div id="booking-modal-map" class="w-full h-[210px] z-0"></div>
+                                            <div x-show="loadingAddress" x-cloak
+                                                class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[500] px-3 py-1 rounded-full bg-card/95 border border-border shadow text-[11px] font-bold text-primary">
+                                                Membaca alamat...
+                                            </div>
+                                        </div>
+
+                                        <p class="text-[11px] text-muted-foreground leading-snug truncate"
+                                           x-text="parsedPreview || 'Klik atau geser pin biru ke titik rumah Anda.'"></p>
+
+                                        <button type="button" @click="mapModalOpen = false"
+                                            class="w-full h-10 rounded-full bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-[0.98] transition-all">
+                                            Gunakan Titik Ini
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Tujuan Sewa (Opsional) -->
@@ -1067,180 +1243,5 @@
             localStorage.removeItem(storageKey);
         });
     });
-
-    // Leaflet HD Satellite Location Picker + Auto-Parse Wilayah Indonesia
-    window.loadLeafletAssets = function() {
-        return new Promise((resolve) => {
-            if (window.L) return resolve(window.L);
-            if (!document.getElementById('leaflet-css-cdn')) {
-                const link = document.createElement('link');
-                link.id = 'leaflet-css-cdn';
-                link.rel = 'stylesheet';
-                link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-                document.head.appendChild(link);
-            }
-            if (document.getElementById('leaflet-js-cdn')) {
-                const timer = setInterval(() => {
-                    if (window.L) { clearInterval(timer); resolve(window.L); }
-                }, 100);
-                return;
-            }
-            const script = document.createElement('script');
-            script.id = 'leaflet-js-cdn';
-            script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-            script.onload = () => resolve(window.L);
-            document.head.appendChild(script);
-        });
-    };
-
-    window.addressMapPicker = function({ defaultLat, defaultLng }) {
-        return {
-            map: null,
-            marker: null,
-            lat: null,
-            lng: null,
-            loadingAddress: false,
-            locating: false,
-            searching: false,
-            parsedOk: false,
-            geoError: '',
-            searchQuery: '',
-            searchResults: [],
-            initPicker() {
-                this.lat = this.$wire.get('latitude') || null;
-                this.lng = this.$wire.get('longitude') || null;
-            },
-            async ensureMapReady() {
-                await window.loadLeafletAssets();
-                this.$nextTick(() => {
-                    const el = document.getElementById('booking-address-map');
-                    if (!el) return;
-                    if (this.map) {
-                        setTimeout(() => this.map.invalidateSize(), 200);
-                        return;
-                    }
-
-                    const startLat = this.lat ? parseFloat(this.lat) : defaultLat;
-                    const startLng = this.lng ? parseFloat(this.lng) : defaultLng;
-
-                    this.map = window.L.map(el, {
-                        center: [startLat, startLng],
-                        zoom: this.lat ? 17 : 14,
-                        maxZoom: 21,
-                    });
-
-                    window.L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-                        subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                        maxZoom: 21,
-                        maxNativeZoom: 20,
-                        detectRetina: true,
-                        attribution: '&copy; Google Maps'
-                    }).addTo(this.map);
-
-                    const pinIcon = window.L.divIcon({
-                        className: 'rs-picker-pin',
-                        html: '<div style="width:20px;height:20px;border-radius:9999px;background:#0a84ff;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(10,132,255,0.28),0 4px 12px rgba(0,0,0,0.45);"></div>',
-                        iconSize: [20, 20],
-                        iconAnchor: [10, 10]
-                    });
-
-                    this.marker = window.L.marker([startLat, startLng], {
-                        draggable: true,
-                        icon: pinIcon
-                    }).addTo(this.map);
-
-                    this.map.on('click', (e) => {
-                        this.setPoint(e.latlng.lat, e.latlng.lng, false);
-                    });
-
-                    this.marker.on('dragend', () => {
-                        const pos = this.marker.getLatLng();
-                        this.setPoint(pos.lat, pos.lng, false);
-                    });
-
-                    setTimeout(() => this.map.invalidateSize(), 250);
-                });
-            },
-            async setPoint(lat, lng, moveMap = true) {
-                this.lat = Number(lat).toFixed(7);
-                this.lng = Number(lng).toFixed(7);
-                this.geoError = '';
-                this.parsedOk = false;
-
-                if (this.marker) this.marker.setLatLng([lat, lng]);
-                if (this.map && moveMap) this.map.setView([lat, lng], 17);
-
-                this.$wire.set('latitude', this.lat, false);
-                this.$wire.set('longitude', this.lng, false);
-
-                this.loadingAddress = true;
-                try {
-                    const resp = await fetch(`/geo/reverse?lat=${encodeURIComponent(this.lat)}&lng=${encodeURIComponent(this.lng)}`);
-                    const data = await resp.json();
-                    if (data && data.ok) {
-                        this.$wire.set('provinsi', data.provinsi || '', false);
-                        this.$wire.set('kabupaten', data.kabupaten || '', false);
-                        this.$wire.set('kecamatan', data.kecamatan || '', false);
-                        this.$wire.set('kelurahan', data.kelurahan || '', false);
-                        if (data.detail_alamat) {
-                            this.$wire.set('detail_alamat', data.detail_alamat, false);
-                        }
-                        if (data.full_address) {
-                            this.$wire.set('alamat', data.full_address, false);
-                        }
-                        this.parsedOk = true;
-                    } else {
-                        this.geoError = (data && data.error) ? data.error : 'Koordinat tersimpan. Silakan lengkapi alamat di bawah.';
-                    }
-                } catch (e) {
-                    this.geoError = 'Koordinat tersimpan, tapi gagal auto-parse alamat. Silakan lengkapi manual di bawah.';
-                } finally {
-                    this.loadingAddress = false;
-                }
-            },
-            useMyLocation() {
-                if (!navigator.geolocation) {
-                    this.geoError = 'Browser Anda tidak mendukung GPS.';
-                    return;
-                }
-                this.locating = true;
-                this.geoError = '';
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        this.locating = false;
-                        this.setPoint(pos.coords.latitude, pos.coords.longitude, true);
-                    },
-                    () => {
-                        this.locating = false;
-                        this.geoError = 'Izin lokasi ditolak. Silakan klik titik alamat langsung di peta.';
-                    },
-                    { enableHighAccuracy: true, timeout: 10000 }
-                );
-            },
-            async searchPlace() {
-                const q = (this.searchQuery || '').trim();
-                if (q.length < 3) return;
-                this.searching = true;
-                this.searchResults = [];
-                try {
-                    const resp = await fetch(`/geo/search?q=${encodeURIComponent(q)}`);
-                    const items = await resp.json();
-                    this.searchResults = Array.isArray(items) ? items : [];
-                    if (this.searchResults.length === 0) {
-                        this.geoError = 'Lokasi tidak ditemukan. Coba kata kunci lain atau klik langsung di peta.';
-                    }
-                } catch (e) {
-                    this.geoError = 'Gagal mencari lokasi.';
-                } finally {
-                    this.searching = false;
-                }
-            },
-            pickSearchResult(item) {
-                this.searchResults = [];
-                this.searchQuery = item.display_name;
-                this.setPoint(item.lat, item.lng, true);
-            }
-        };
-    };
 </script>
 @endscript
