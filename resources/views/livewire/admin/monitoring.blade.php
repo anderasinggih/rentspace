@@ -1,5 +1,14 @@
 <div class="space-y-5 pb-8" x-data="{ modalOpen: false }" @open-rental-modal.window="modalOpen = true">
 
+    <style>
+        /* Hide horizontal timeline on portrait mobile; show on landscape mobile & sm+ */
+        @media (max-width: 639px) and (orientation: portrait) {
+            .monitoring-timeline-only {
+                display: none !important;
+            }
+        }
+    </style>
+
     @if (session()->has('message'))
         <div class="fixed top-4 right-4 z-[100] bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-medium shadow-lg"
              x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 2800)">
@@ -20,28 +29,28 @@
         </div>
     </div>
 
-    <!-- Compact Summary Stats -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-        <div class="lvn-card p-3.5">
+    <!-- Compact Summary Strip (single container, no box spam) -->
+    <div class="lvn-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-x divide-border">
+        <div class="px-4 py-3 border-b sm:border-b-0 border-border">
             <p class="text-[11px] text-muted-foreground">Sedang Disewa</p>
-            <p class="text-xl font-semibold text-foreground tabular-nums mt-1">{{ $activeRentals->count() }}</p>
+            <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ $activeRentals->count() }}</p>
         </div>
-        <div class="lvn-card p-3.5">
+        <div class="px-4 py-3 border-b sm:border-b-0 border-border">
             <p class="text-[11px] text-muted-foreground">Segera Kembali (&le;6j)</p>
-            <p class="text-xl font-semibold {{ $endingSoonCount > 0 ? 'text-amber-500' : 'text-foreground' }} tabular-nums mt-1">{{ $endingSoonCount }}</p>
+            <p class="text-lg font-semibold {{ $endingSoonCount > 0 ? 'text-amber-500' : 'text-foreground' }} tabular-nums mt-0.5">{{ $endingSoonCount }}</p>
         </div>
-        <div class="lvn-card p-3.5">
+        <div class="px-4 py-3">
             <p class="text-[11px] text-muted-foreground">Pending / Verifikasi</p>
-            <p class="text-xl font-semibold text-foreground tabular-nums mt-1">{{ $pendingCount }}</p>
+            <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ $pendingCount }}</p>
         </div>
-        <div class="lvn-card p-3.5">
+        <div class="px-4 py-3">
             <p class="text-[11px] text-muted-foreground">Unit Aktif Tersedia</p>
-            <p class="text-xl font-semibold text-emerald-500 tabular-nums mt-1">{{ $availableUnits->count() }}<span class="text-xs font-normal text-muted-foreground"> / {{ $totalActiveCount }}</span></p>
+            <p class="text-lg font-semibold text-emerald-500 tabular-nums mt-0.5">{{ $availableUnits->count() }}<span class="text-xs font-normal text-muted-foreground"> / {{ $totalActiveCount }}</span></p>
         </div>
     </div>
 
-    <!-- Timeline Controls -->
-    <div class="lvn-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+    <!-- Timeline Controls (hidden on portrait mobile) -->
+    <div class="monitoring-timeline-only lvn-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex items-center gap-1">
                 <button wire:click="shiftRange(-1)" type="button"
@@ -84,8 +93,8 @@
         </div>
     </div>
 
-    <!-- Horizontal Box Timeline (Rows = Active Units, Columns = Dates) -->
-    <section class="space-y-2">
+    <!-- Horizontal Continuous Timeline over Crisp Boxed Grid (Active Units Only) -->
+    <section class="monitoring-timeline-only space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
             <span class="text-xs font-medium text-muted-foreground">Timeline Unit Aktif</span>
             <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
@@ -94,85 +103,106 @@
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Pending</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Telat</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-400"></span>Selesai</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-muted border border-border"></span>Kosong</span>
             </div>
         </div>
 
+        @php
+            $dayWidthPx = $daysCount >= 30 ? 54 : ($daysCount >= 14 ? 86 : 120);
+            $unitColPx = 168;
+            $totalDaysCount = count($dates);
+            $gridTotalPx = $unitColPx + ($dayWidthPx * $totalDaysCount);
+        @endphp
+
         <div class="lvn-card overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left">
-                    <thead>
-                        <tr class="border-b border-border bg-muted/30">
-                            <th class="sticky left-0 z-20 bg-card border-r border-border px-3 py-2.5 text-[11px] font-medium text-muted-foreground min-w-[160px] w-[160px]">
-                                Unit Aktif ({{ $activeUnits->count() }})
-                            </th>
+                <div style="min-width: {{ $gridTotalPx }}px; width: 100%;">
+                    <!-- Header Row (Boxed Grid Cells) -->
+                    <div class="flex border-b border-border bg-muted/30">
+                        <div class="sticky left-0 z-20 bg-card border-r border-border px-3 py-2.5 text-[11px] font-medium text-muted-foreground shrink-0 flex items-center"
+                             style="width: {{ $unitColPx }}px;">
+                            Unit Aktif ({{ $activeUnits->count() }})
+                        </div>
+                        <div class="flex-1 flex">
                             @foreach($dates as $day)
-                                <th class="px-1 py-2 text-center min-w-[68px] {{ $day->isToday() ? 'bg-primary/10' : ($day->isWeekend() ? 'bg-muted/40' : '') }}">
+                                <div class="flex-1 border-r border-border last:border-r-0 py-2 text-center {{ $day->isToday() ? 'bg-primary/10' : ($day->isWeekend() ? 'bg-muted/40' : '') }}"
+                                     style="min-width: {{ $dayWidthPx }}px;">
                                     <div class="text-[10px] font-medium {{ $day->isToday() ? 'text-primary' : 'text-muted-foreground' }}">
                                         {{ $day->locale('id')->translatedFormat('D') }}
                                     </div>
                                     <div class="text-[11px] font-semibold tabular-nums mt-0.5 {{ $day->isToday() ? 'text-primary' : 'text-foreground' }}">
                                         {{ $day->format('d/m') }}
                                     </div>
-                                </th>
+                                </div>
                             @endforeach
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border">
+                        </div>
+                    </div>
+
+                    <!-- Unit Rows: Boxed Day Grid + Continuous Horizontal Rental Bars -->
+                    <div class="divide-y divide-border">
                         @forelse($activeUnits as $unit)
-                            <tr class="hover:bg-muted/20 transition-colors">
-                                <!-- Sticky Unit Label -->
-                                <td class="sticky left-0 z-10 bg-card border-r border-border px-3 py-2 align-middle">
-                                    <div class="text-xs font-semibold text-foreground truncate max-w-[140px]">{{ $unit->seri }}</div>
+                            <div class="flex min-h-[60px] hover:bg-muted/15 transition-colors">
+                                <!-- Sticky Unit Column -->
+                                <div class="sticky left-0 z-20 bg-card border-r border-border px-3 py-2 shrink-0 flex flex-col justify-center"
+                                     style="width: {{ $unitColPx }}px;">
+                                    <div class="text-xs font-semibold text-foreground truncate">{{ $unit->seri }}</div>
                                     <div class="text-[10px] text-muted-foreground truncate">
                                         #{{ str_pad($unit->id, 3, '0', STR_PAD_LEFT) }} · {{ $unit->category->name ?? 'Unit' }}
                                     </div>
-                                </td>
+                                </div>
 
-                                <!-- Day Boxes -->
-                                @foreach($dates as $day)
+                                <!-- Boxed Grid Track + Continuous Bars Overlay -->
+                                <div class="flex-1 relative">
+                                    <!-- Background Boxed Grid -->
+                                    <div class="absolute inset-0 flex pointer-events-none">
+                                        @foreach($dates as $day)
+                                            <div class="flex-1 h-full border-r border-border last:border-r-0 {{ $day->isToday() ? 'bg-primary/[0.04]' : ($day->isWeekend() ? 'bg-muted/20' : '') }}"
+                                                 style="min-width: {{ $dayWidthPx }}px;"></div>
+                                        @endforeach
+                                    </div>
+
+                                    <!-- Continuous Rental Bars Layer -->
                                     @php
-                                        $key = $day->format('Y-m-d');
-                                        $cell = $timelineMatrix[$unit->id][$key] ?? ['primary' => null, 'extraCount' => 0, 'all' => collect()];
-                                        $primary = $cell['primary'];
-                                        $extra = $cell['extraCount'];
+                                        $totalMinutes = max(1, $totalDaysCount * 1440);
+                                        $viewStart = $rangeStart->copy()->startOfDay();
+                                        $viewEnd = $rangeEnd->copy()->endOfDay();
                                     @endphp
-                                    <td class="p-1 align-middle {{ $day->isToday() ? 'bg-primary/[0.04]' : ($day->isWeekend() ? 'bg-muted/20' : '') }}">
-                                        @if($primary)
-                                            @php
-                                                $isLate = $primary->status === 'renting' && $primary->waktu_selesai->isPast();
-                                                $boxClass = match (true) {
-                                                    $isLate => 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400',
-                                                    $primary->status === 'renting' => 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-400',
-                                                    $primary->status === 'paid' => 'bg-sky-500/15 border-sky-500/35 text-sky-700 dark:text-sky-400',
-                                                    in_array($primary->status, ['pending', 'pending_confirmation']) => 'bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-400',
-                                                    default => 'bg-muted border-border text-muted-foreground',
-                                                };
-                                                $firstName = explode(' ', trim($primary->nama))[0];
-                                            @endphp
-                                            <button type="button" wire:click="selectRental({{ $primary->id }})"
-                                                title="{{ $primary->nama }} ({{ $primary->status }}) · {{ $primary->waktu_mulai->format('d/m H:i') }} – {{ $primary->waktu_selesai->format('d/m H:i') }}"
-                                                class="w-full h-11 rounded-lg border px-1.5 flex flex-col items-center justify-center leading-tight transition hover:opacity-80 cursor-pointer {{ $boxClass }}">
-                                                <span class="text-[10px] font-semibold truncate max-w-full">{{ $firstName }}</span>
-                                                <span class="text-[9px] opacity-80 tabular-nums mt-0.5">
-                                                    {{ $primary->waktu_mulai->format('H:i') }}{{ $extra > 0 ? ' +' . $extra : '' }}
-                                                </span>
-                                            </button>
-                                        @else
-                                            <div class="w-full h-11 rounded-lg border border-transparent bg-muted/25"></div>
-                                        @endif
-                                    </td>
-                                @endforeach
-                            </tr>
+                                    @foreach($unit->rentals as $rental)
+                                        @php
+                                            $sDate = \Carbon\Carbon::parse($rental->waktu_mulai);
+                                            $eDate = \Carbon\Carbon::parse($rental->waktu_selesai);
+                                            $effStart = $sDate->lt($viewStart) ? $viewStart : $sDate;
+                                            $effEnd = $eDate->gt($viewEnd) ? $viewEnd : $eDate;
+                                            if ($effStart->gt($viewEnd) || $effEnd->lt($viewStart)) {
+                                                continue;
+                                            }
+                                            $leftPct = ($viewStart->diffInMinutes($effStart) / $totalMinutes) * 100;
+                                            $widthPct = max(1.2, ($effStart->diffInMinutes($effEnd) / $totalMinutes) * 100);
+                                            $isLate = $rental->status === 'renting' && $eDate->isPast();
+                                            $barClass = match (true) {
+                                                $isLate => 'bg-rose-500/20 border-rose-500/50 text-rose-600 dark:text-rose-400',
+                                                $rental->status === 'renting' => 'bg-emerald-500/20 border-emerald-500/45 text-emerald-700 dark:text-emerald-400',
+                                                $rental->status === 'paid' => 'bg-sky-500/20 border-sky-500/45 text-sky-700 dark:text-sky-400',
+                                                in_array($rental->status, ['pending', 'pending_confirmation']) => 'bg-amber-500/20 border-amber-500/45 text-amber-700 dark:text-amber-400',
+                                                default => 'bg-muted border-border text-muted-foreground',
+                                            };
+                                        @endphp
+                                        <button type="button" wire:click="selectRental({{ $rental->id }})"
+                                            title="{{ $rental->nama }} ({{ $rental->status }}) · {{ $sDate->format('d/m H:i') }} – {{ $eDate->format('d/m H:i') }}"
+                                            class="absolute top-2 bottom-2 z-10 rounded-lg border px-2 flex items-center gap-1.5 overflow-hidden text-left transition hover:z-30 hover:opacity-90 cursor-pointer {{ $barClass }}"
+                                            style="left: {{ round($leftPct, 3) }}%; width: {{ round($widthPct, 3) }}%;">
+                                            <span class="text-[10px] font-semibold truncate">{{ explode(' ', trim($rental->nama))[0] }}</span>
+                                            <span class="text-[9px] opacity-75 tabular-nums shrink-0 hidden sm:inline">{{ $sDate->format('H:i') }}–{{ $eDate->format('H:i') }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
                         @empty
-                            <tr>
-                                <td colspan="{{ count($dates) + 1 }}" class="py-10 text-center text-xs text-muted-foreground">
-                                    Tidak ada unit aktif yang sesuai filter.
-                                </td>
-                            </tr>
+                            <div class="py-10 text-center text-xs text-muted-foreground">
+                                Tidak ada unit aktif yang sesuai filter.
+                            </div>
                         @endforelse
-                    </tbody>
-                </table>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -296,20 +326,20 @@
 
                                 <!-- Jadwal & Biaya -->
                                 <div class="space-y-3">
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                    <div class="grid grid-cols-2 gap-3 pb-2.5 border-b border-border/60">
+                                        <div>
                                             <p class="text-[10px] text-muted-foreground">Mulai</p>
                                             <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_mulai->translatedFormat('d M, H:i') }}</p>
                                             <p class="text-[10px] text-sky-500">{{ $rental->waktu_mulai->translatedFormat('l') }}</p>
                                         </div>
-                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                        <div>
                                             <p class="text-[10px] text-muted-foreground">Selesai</p>
                                             <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_selesai->translatedFormat('d M, H:i') }}</p>
                                             <p class="text-[10px] text-emerald-500">{{ $rental->waktu_selesai->translatedFormat('l') }}</p>
                                         </div>
                                     </div>
 
-                                    <div class="p-2.5 rounded-lg bg-card border border-border space-y-1 text-[11px]">
+                                    <div class="space-y-1 text-[11px]">
                                         <div class="flex justify-between">
                                             <span class="text-muted-foreground">Harga Sewa</span>
                                             <span class="font-medium tabular-nums">Rp {{ number_format($rental->subtotal_harga, 0, ',', '.') }}</span>
@@ -326,7 +356,7 @@
                                                 <span class="tabular-nums">+{{ $rental->kode_unik_pembayaran }}</span>
                                             </div>
                                         @endif
-                                        <div class="flex justify-between pt-1.5 mt-1 border-t border-border font-semibold text-foreground">
+                                        <div class="flex justify-between pt-1.5 mt-1 border-t border-border/60 font-semibold text-foreground">
                                             <span>Grand Total</span>
                                             <span class="text-primary tabular-nums">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</span>
                                         </div>
@@ -470,20 +500,20 @@
                                 </div>
 
                                 <div class="space-y-3">
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                    <div class="grid grid-cols-2 gap-3 pb-2.5 border-b border-border/60">
+                                        <div>
                                             <p class="text-[10px] text-muted-foreground">Mulai</p>
                                             <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_mulai->translatedFormat('d M, H:i') }}</p>
                                             <p class="text-[10px] text-sky-500">{{ $rental->waktu_mulai->translatedFormat('l') }}</p>
                                         </div>
-                                        <div class="p-2.5 rounded-lg bg-card border border-border">
+                                        <div>
                                             <p class="text-[10px] text-muted-foreground">Selesai</p>
                                             <p class="text-[11px] font-semibold text-foreground mt-0.5">{{ $rental->waktu_selesai->translatedFormat('d M, H:i') }}</p>
                                             <p class="text-[10px] text-emerald-500">{{ $rental->waktu_selesai->translatedFormat('l') }}</p>
                                         </div>
                                     </div>
 
-                                    <div class="p-2.5 rounded-lg bg-card border border-border space-y-1 text-[11px]">
+                                    <div class="space-y-1 text-[11px]">
                                         <div class="flex justify-between">
                                             <span class="text-muted-foreground">Harga Sewa</span>
                                             <span class="font-medium tabular-nums">Rp {{ number_format($rental->subtotal_harga, 0, ',', '.') }}</span>
@@ -500,7 +530,7 @@
                                                 <span class="tabular-nums">+{{ $rental->kode_unik_pembayaran }}</span>
                                             </div>
                                         @endif
-                                        <div class="flex justify-between pt-1.5 mt-1 border-t border-border font-semibold text-foreground">
+                                        <div class="flex justify-between pt-1.5 mt-1 border-t border-border/60 font-semibold text-foreground">
                                             <span>Grand Total</span>
                                             <span class="text-primary tabular-nums">Rp {{ number_format($rental->grand_total, 0, ',', '.') }}</span>
                                         </div>

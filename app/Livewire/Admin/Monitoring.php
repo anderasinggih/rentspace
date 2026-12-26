@@ -314,10 +314,11 @@ class Monitoring extends Component
             ->count();
 
         return view('livewire.admin.monitoring', [
+            'rangeStart' => $rangeStart,
+            'rangeEnd' => $rangeEnd,
             'rangeLabel' => $rangeStart->format('d M') . ' – ' . $rangeEnd->format('d M Y'),
             'dates' => $dates,
             'activeUnits' => $activeUnits,
-            'timelineMatrix' => $timelineMatrix,
             'availableUnits' => $availableUnits,
             'totalActiveCount' => $totalActiveCount,
             'activeRentals' => $activeRentals,
