@@ -106,15 +106,15 @@
                                 @foreach($available_units as $unit)
                                 <div
                                     @click="toggleUnit({{ $unit->id }})"
-                                    x-bind:class="selectedIds.includes({{ $unit->id }}) || selectedIds.includes('{{ $unit->id }}') ? 'border-primary ring-1 ring-primary bg-primary/[0.04]' : 'border-border bg-background hover:border-primary/50'"
-                                    class="group relative flex rounded-xl border p-3.5 shadow-sm transition-all focus:outline-none items-center justify-between {{ $unit->availability_status === 'full' ? 'opacity-50 grayscale cursor-not-allowed pointer-events-none' : 'cursor-pointer' }}">
+                                    x-bind:class="selectedIds.includes({{ $unit->id }}) || selectedIds.includes('{{ $unit->id }}') ? 'border-primary ring-2 ring-primary/25 bg-primary/[0.05] shadow-lg shadow-primary/10' : 'border-border bg-card shadow-md hover:shadow-lg hover:border-primary/50'"
+                                    class="group relative flex rounded-2xl border p-4 transition-all duration-200 focus:outline-none items-center justify-between gap-3 {{ $unit->availability_status === 'full' ? 'opacity-50 grayscale cursor-not-allowed pointer-events-none' : 'cursor-pointer' }}">
                                     
                                         <div class="flex flex-col min-w-0">
-                                            <span class="font-bold text-sm text-foreground truncate leading-tight group-hover:text-primary transition-colors">
+                                            <span class="font-bold text-[16px] text-foreground truncate leading-tight group-hover:text-primary transition-colors">
                                                 {{ $unit->seri }}
                                             </span>
                                             <div class="flex flex-col gap-0.5 mt-0.5">
-                                                <span class="text-[10px] font-medium text-muted-foreground text-left">
+                                                <span class="text-[13px] font-medium text-muted-foreground text-left">
                                                     {{ $unit->warna }}@if($unit->warna && $unit->memori) • @endif{{ $unit->memori }}
                                                 </span>
                                                 @if($unit->availability_label)
@@ -133,21 +133,21 @@
                                             </div>
                                         </div>
 
-                                    <div class="flex items-center gap-4">
+                                    <div class="flex items-center gap-3 shrink-0">
                                         <div class="flex flex-col items-end text-right shrink-0">
                                             @if($this->loyaltyDiscountedUnitPrices[$unit->id]['has_discount'])
-                                                <div class="text-[9px] text-muted-foreground line-through decoration-red-500/50 font-bold opacity-60">
+                                                <div class="text-[11px] text-muted-foreground line-through decoration-red-500/60 font-semibold opacity-70 mb-0.5">
                                                     Rp {{ number_format($this->loyaltyDiscountedUnitPrices[$unit->id]['original_hari'], 0, ',', '.') }}
                                                 </div>
-                                                <div class="text-xs font-black text-primary animate-in fade-in zoom-in-95 duration-500">
+                                                <div class="text-[21px] font-black text-primary tracking-tight tabular-nums leading-none">
                                                     Rp {{ number_format($this->loyaltyDiscountedUnitPrices[$unit->id]['hari'], 0, ',', '.') }}
                                                 </div>
                                             @else
-                                                <div class="text-xs font-black text-primary">
+                                                <div class="text-[21px] font-black text-primary tracking-tight tabular-nums leading-none">
                                                     Rp {{ number_format($unit->harga_per_hari, 0, ',', '.') }}
                                                 </div>
                                             @endif
-                                            <span class="text-[9px] font-medium text-muted-foreground leading-none mt-0.5">/ hari</span>
+                                            <span class="text-[11px] font-medium text-muted-foreground leading-none mt-1">/ 24 jam</span>
                                         </div>
 
                                         <!-- Indicator -->
