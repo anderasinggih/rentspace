@@ -13,6 +13,7 @@ use Livewire\Component;
 class BookingForm extends Component
 {
     public $nik, $nama, $email, $alamat, $no_wa, $sosial_media, $tujuan_sewa = '';
+    public $tujuan_sewa_preset = '', $tujuan_sewa_custom = '';
     public $latitude = null, $longitude = null;
     public $provinsi = '', $kabupaten = '', $kecamatan = '', $kelurahan = '', $detail_alamat = '';
     public $waktu_mulai, $waktu_selesai;
@@ -595,11 +596,11 @@ class BookingForm extends Component
     private function composeFullAddress(): string
     {
         $parts = array_filter([
-            trim((string) $this->detail_alamat),
-            trim((string) $this->kelurahan) !== '' ? ('Kel. ' . trim((string) $this->kelurahan)) : '',
-            trim((string) $this->kecamatan) !== '' ? ('Kec. ' . trim((string) $this->kecamatan)) : '',
-            trim((string) $this->kabupaten),
             trim((string) $this->provinsi),
+            trim((string) $this->kabupaten),
+            trim((string) $this->kecamatan),
+            trim((string) $this->kelurahan),
+            trim((string) $this->detail_alamat),
         ], fn ($v) => $v !== '');
 
         return implode(', ', $parts);
@@ -607,9 +608,35 @@ class BookingForm extends Component
 
     public function submit()
     {
-        $composed = $this->composeFullAddress();
-        if ($composed !== '') {
-            $this->alamat = $composed;
+        // Resolve tujuan_sewa from dropdown (or free text when 'Lainnya' selected)
+        if ($this->tujuan_sewa_preset === 'Lainnya') {
+            $this->tujuan_sewa = trim((string) $this->tujuan_sewa_custom);
+        } elseif (trim((string) $this->tujuan_sewa_preset) !== '') {
+            $this->tujuan_sewa = trim((string) $this->tujuan_sewa_preset);
+        } else {
+            $this->tujuan_sewa = '';
+        }
+
+        // Auto-parse free text address server-side if structured region fields aren't filled yet
+        if (trim((string) $this->alamat) !== '' && trim((string) $this->kabupaten) === '' && trim((string) $this->kecamatan) === '') {
+            $parsed = app(\App\Services\GeoAddressService::class)->parseFreeText((string) $this->alamat);
+            if (!empty($parsed['ok'])) {
+                $this->latitude = $parsed['latitude'];
+                $this->longitude = $parsed['longitude'];
+                $this->provinsi = $parsed['provinsi'] ?? '';
+                $this->kabupaten = $parsed['kabupaten'] ?? '';
+                $this->kecamatan = $parsed['kecamatan'] ?? '';
+                $this->kelurahan = $parsed['kelurahan'] ?? '';
+                $this->detail_alamat = $parsed['detail_alamat'] ?? '';
+                if (!empty($parsed['full_address'])) {
+                    $this->alamat = $parsed['full_address'];
+                }
+            }
+        } else {
+            $composed = $this->composeFullAddress();
+            if ($composed !== '') {
+                $this->alamat = $composed;
+            }
         }
 
         $this->validate([

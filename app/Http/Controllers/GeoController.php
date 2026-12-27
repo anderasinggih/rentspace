@@ -29,4 +29,14 @@ class GeoController extends Controller
 
         return response()->json($geo->search($q));
     }
+
+    public function parse(Request $request, GeoAddressService $geo): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 4) {
+            return response()->json(['ok' => false, 'error' => 'Alamat terlalu singkat.']);
+        }
+
+        return response()->json($geo->parseFreeText($q));
+    }
 }

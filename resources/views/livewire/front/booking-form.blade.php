@@ -372,12 +372,12 @@
                             @error('nama') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
 
-                        <!-- Alamat Domisili + Compact Modal Map Picker (Auto-Parse Wilayah) -->
+                        <!-- Alamat Domisili (Free Text Auto-Parse + Pilih Lokasi Sekarang + Modal Peta) -->
                         @php
                             $defaultLat = (float) (\App\Models\Setting::getVal('admin_map_lat') ?: \App\Services\SeoService::GEO_LAT);
                             $defaultLng = (float) (\App\Models\Setting::getVal('admin_map_lng') ?: \App\Services\SeoService::GEO_LNG);
                         @endphp
-                        <div class="sm:col-span-2 space-y-3"
+                        <div class="sm:col-span-2 space-y-2.5"
                             x-data="{
                                 mapModalOpen: false,
                                 map: null,
@@ -389,14 +389,63 @@
                                 loadingAddress: false,
                                 locating: false,
                                 searching: false,
-                                parsedOk: false,
                                 parsedPreview: '',
                                 geoError: '',
                                 searchQuery: '',
                                 searchResults: [],
+                                parseTimer: null,
                                 initPicker() {
                                     this.lat = $wire.get('latitude') || null;
                                     this.lng = $wire.get('longitude') || null;
+                                    const parts = [$wire.get('provinsi'), $wire.get('kabupaten'), $wire.get('kecamatan'), $wire.get('kelurahan'), $wire.get('detail_alamat')].filter(Boolean);
+                                    if (parts.length > 0) this.parsedPreview = parts.join(', ');
+                                },
+                                applyParsed(data, replaceInput = false) {
+                                    if (!data) return;
+                                    if (data.latitude && data.longitude) {
+                                        this.lat = Number(data.latitude).toFixed(7);
+                                        this.lng = Number(data.longitude).toFixed(7);
+                                        $wire.set('latitude', this.lat, false);
+                                        $wire.set('longitude', this.lng, false);
+                                    }
+                                    $wire.set('provinsi', data.provinsi || '', false);
+                                    $wire.set('kabupaten', data.kabupaten || '', false);
+                                    $wire.set('kecamatan', data.kecamatan || '', false);
+                                    $wire.set('kelurahan', data.kelurahan || '', false);
+                                    $wire.set('detail_alamat', data.detail_alamat || '', false);
+                                    if (data.full_address) {
+                                        this.parsedPreview = data.full_address;
+                                        if (replaceInput) {
+                                            $wire.set('alamat', data.full_address, false);
+                                        }
+                                    }
+                                },
+                                scheduleAutoParse(val) {
+                                    clearTimeout(this.parseTimer);
+                                    this.geoError = '';
+                                    const text = (val || '').trim();
+                                    if (text.length < 5) {
+                                        this.parsedPreview = '';
+                                        return;
+                                    }
+                                    this.parseTimer = setTimeout(() => this.parseTypedAddress(text), 850);
+                                },
+                                async parseTypedAddress(text) {
+                                    const q = (text || $wire.get('alamat') || '').trim();
+                                    if (q.length < 5) return;
+                                    this.loadingAddress = true;
+                                    this.geoError = '';
+                                    try {
+                                        const resp = await fetch('/geo/parse?q=' + encodeURIComponent(q));
+                                        const data = await resp.json();
+                                        if (data && data.ok) {
+                                            this.applyParsed(data, false);
+                                        }
+                                    } catch (e) {
+                                        // Silent fallback: raw alamat tetap valid
+                                    } finally {
+                                        this.loadingAddress = false;
+                                    }
                                 },
                                 loadLeaflet() {
                                     return new Promise((resolve) => {
@@ -469,31 +518,19 @@
                                     this.lat = Number(lat).toFixed(7);
                                     this.lng = Number(lng).toFixed(7);
                                     this.geoError = '';
-                                    this.parsedOk = false;
                                     if (this.marker) this.marker.setLatLng([lat, lng]);
                                     if (this.map && moveMap) this.map.setView([lat, lng], 17);
-                                    $wire.set('latitude', this.lat, false);
-                                    $wire.set('longitude', this.lng, false);
                                     this.loadingAddress = true;
                                     try {
                                         const resp = await fetch('/geo/reverse?lat=' + encodeURIComponent(this.lat) + '&lng=' + encodeURIComponent(this.lng));
                                         const data = await resp.json();
                                         if (data && data.ok) {
-                                            $wire.set('provinsi', data.provinsi || '', false);
-                                            $wire.set('kabupaten', data.kabupaten || '', false);
-                                            $wire.set('kecamatan', data.kecamatan || '', false);
-                                            $wire.set('kelurahan', data.kelurahan || '', false);
-                                            if (data.detail_alamat) $wire.set('detail_alamat', data.detail_alamat, false);
-                                            if (data.full_address) {
-                                                $wire.set('alamat', data.full_address, false);
-                                                this.parsedPreview = data.full_address;
-                                            }
-                                            this.parsedOk = true;
+                                            this.applyParsed(data, true);
                                         } else {
-                                            this.geoError = (data && data.error) ? data.error : 'Koordinat tersimpan. Silakan lengkapi manual.';
+                                            this.geoError = (data && data.error) ? data.error : 'Gagal membaca alamat dari titik ini.';
                                         }
                                     } catch (e) {
-                                        this.geoError = 'Koordinat tersimpan. Silakan lengkapi alamat manual.';
+                                        this.geoError = 'Gagal membaca alamat dari peta.';
                                     } finally {
                                         this.loadingAddress = false;
                                     }
@@ -512,7 +549,7 @@
                                         },
                                         () => {
                                             this.locating = false;
-                                            this.geoError = 'Izin GPS ditolak. Gunakan tombol Pilih di Peta.';
+                                            this.geoError = 'Izin lokasi ditolak. Ketik alamat langsung atau klik Pilih di Peta.';
                                         },
                                         { enableHighAccuracy: true, timeout: 10000 }
                                     );
@@ -544,61 +581,43 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <label class="text-sm font-semibold leading-none text-foreground">Alamat Domisili</label>
                                 <div class="flex items-center gap-2">
-                                    <button type="button" @click="openMapModal()"
+                                    <button type="button" @click="useMyLocation()" :disabled="locating"
                                         class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-95 transition-all shadow-xs">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+                                        <span x-text="locating ? 'Mencari...' : 'Pilih Lokasi Sekarang'"></span>
+                                    </button>
+                                    <button type="button" @click="openMapModal()"
+                                        class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-border bg-background text-foreground text-xs font-semibold hover:bg-muted active:scale-95 transition-all">
                                         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                                         <span>Pilih di Peta</span>
                                     </button>
-                                    <button type="button" @click="useMyLocation()" :disabled="locating"
-                                        class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-border bg-background text-foreground text-xs font-semibold hover:bg-muted active:scale-95 transition-all">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
-                                        <span x-text="locating ? '...' : 'GPS'"></span>
-                                    </button>
                                 </div>
                             </div>
 
-                            <div class="flex items-center justify-between text-[11px] text-muted-foreground" x-show="lat && lng" x-cloak>
-                                <span>Titik: <strong class="text-foreground font-mono" x-text="Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5)"></strong></span>
-                                <span class="text-emerald-600 dark:text-emerald-400 font-semibold" x-show="parsedOk">Terisi otomatis</span>
+                            <!-- 1 Field Free-Text Alamat (Auto-Parse Wilayah) -->
+                            <textarea wire:model="alamat" rows="2" maxlength="250"
+                                x-on:input="scheduleAutoParse($event.target.value)"
+                                x-on:blur="parseTypedAddress($event.target.value)"
+                                class="flex w-full rounded-xl border border-input bg-transparent px-3.5 py-2.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                                placeholder="Contoh: Jalan Wijaya Kusuma 2 Ledug No 35 (RT/RW)"></textarea>
+
+                            <!-- Live Parsed Result (1 baris bersih, tanpa angka koordinat) -->
+                            <div x-show="loadingAddress" x-cloak class="text-[11px] text-primary font-semibold animate-pulse">
+                                Mendeteksi wilayah alamat...
+                            </div>
+                            <div x-show="!loadingAddress && parsedPreview" x-cloak
+                                class="flex items-start gap-2 px-3 py-2 rounded-xl bg-primary/5 border border-primary/15 text-xs text-foreground leading-snug">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-primary shrink-0 mt-0.5"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                <span x-text="parsedPreview" class="font-medium"></span>
                             </div>
                             <p x-show="geoError" x-cloak x-text="geoError" class="text-xs text-amber-600 font-medium"></p>
-
-                            <!-- Field Wilayah Terstruktur (flat, tanpa dobel kontainer) -->
-                            <div class="grid grid-cols-2 gap-2.5">
-                                <div>
-                                    <label class="text-[11px] font-semibold text-muted-foreground">Provinsi</label>
-                                    <input type="text" wire:model="provinsi" placeholder="Jawa Tengah"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                                </div>
-                                <div>
-                                    <label class="text-[11px] font-semibold text-muted-foreground">Kabupaten / Kota</label>
-                                    <input type="text" wire:model="kabupaten" placeholder="Banyumas"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                                </div>
-                                <div>
-                                    <label class="text-[11px] font-semibold text-muted-foreground">Kecamatan</label>
-                                    <input type="text" wire:model="kecamatan" placeholder="Purwokerto Utara"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                                </div>
-                                <div>
-                                    <label class="text-[11px] font-semibold text-muted-foreground">Kelurahan / Desa</label>
-                                    <input type="text" wire:model="kelurahan" placeholder="Grendeng"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                                </div>
-                                <div class="col-span-2">
-                                    <label class="text-[11px] font-semibold text-muted-foreground">Jalan, No. Rumah, RT/RW &amp; Patokan</label>
-                                    <input type="text" wire:model="detail_alamat" maxlength="180"
-                                        placeholder="Contoh: Jl. HR Boenyamin No. 12, RT 02/RW 04"
-                                        class="mt-1 flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                                </div>
-                            </div>
-
                             @error('alamat') <span class="text-xs text-red-500 block">{{ $message }}</span> @enderror
 
-                            <!-- Compact Modal Map Picker (1 container, compact height) -->
+                            <!-- Compact Modal Map Picker -->
                             <div x-cloak x-show="mapModalOpen" x-transition.opacity
                                 @keydown.escape.window="mapModalOpen = false"
                                 class="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+                                style="z-index: 1000;"
                                 @click.self="mapModalOpen = false">
                                 <div class="w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl overflow-hidden">
                                     <div class="flex items-center justify-between px-4 py-3 border-b border-border">
@@ -615,9 +634,6 @@
                                             <button type="button" @click="searchPlace()" :disabled="searching"
                                                 class="h-9 px-3.5 rounded-xl bg-muted text-foreground text-xs font-bold hover:bg-muted/80 shrink-0"
                                                 x-text="searching ? '...' : 'Cari'"></button>
-                                            <button type="button" @click="useMyLocation()" :disabled="locating" title="Lokasi Saya"
-                                                class="h-9 px-3 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 shrink-0"
-                                                x-text="locating ? '...' : 'GPS'"></button>
 
                                             <div x-cloak x-show="searchResults.length > 0"
                                                 class="absolute z-[600] top-full left-0 right-0 mt-1 rounded-xl border border-border bg-card shadow-xl divide-y divide-border overflow-hidden max-h-40 overflow-y-auto">
@@ -637,35 +653,41 @@
                                             </div>
                                         </div>
 
-                                        <p class="text-[11px] text-muted-foreground leading-snug truncate"
-                                           x-text="parsedPreview || 'Klik atau geser pin biru ke titik rumah Anda.'"></p>
+                                        <p class="text-xs text-foreground font-medium leading-snug truncate"
+                                           x-text="parsedPreview || 'Klik atau geser pin biru ke lokasi Anda.'"></p>
 
                                         <button type="button" @click="mapModalOpen = false"
                                             class="w-full h-10 rounded-full bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-[0.98] transition-all">
-                                            Gunakan Titik Ini
+                                            Gunakan Lokasi Ini
                                         </button>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Tujuan Sewa (Opsional) -->
-                        <div class="sm:col-span-2">
-                            <label class="text-sm font-medium leading-none">
+                        <!-- Tujuan Sewa (Dropdown Native + Free Text jika Lainnya) -->
+                        <div class="sm:col-span-2 space-y-2">
+                            <label for="tujuan_sewa_select" class="text-sm font-semibold leading-none text-foreground">
                                 Tujuan Sewa <span class="text-xs font-normal text-muted-foreground">(Opsional)</span>
                             </label>
-                            <div class="flex flex-wrap gap-1.5 mt-2 mb-2">
-                                @foreach(['Konser', 'Wisuda', 'Liburan', 'Konten / Vlog', 'Event / Nikahan', 'Kerja / Bisnis', 'Kebutuhan Harian'] as $presetTujuan)
-                                    <button type="button" wire:click="$set('tujuan_sewa', '{{ $presetTujuan }}')"
-                                        class="px-3 py-1 rounded-full text-[11px] font-semibold border transition-all {{ $tujuan_sewa === $presetTujuan ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-card text-muted-foreground border-border hover:border-primary/50 hover:text-foreground' }}">
-                                        {{ $presetTujuan }}
-                                    </button>
-                                @endforeach
-                            </div>
-                            <input type="text" wire:model="tujuan_sewa" maxlength="120"
-                                class="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                placeholder="Atau tulis tujuan sewa Anda, misal: Foto prewedding, dokumentasi acara...">
-                            @error('tujuan_sewa') <span class="text-xs text-red-500 block mt-1">{{ $message }}</span> @enderror
+                            <select id="tujuan_sewa_select" wire:model.live="tujuan_sewa_preset"
+                                class="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                                <option value="">Pilih tujuan sewa...</option>
+                                <option value="Konser">Konser</option>
+                                <option value="Wisuda">Wisuda</option>
+                                <option value="Liburan">Liburan</option>
+                                <option value="Konten / Vlog">Konten / Vlog</option>
+                                <option value="Event / Nikahan">Event / Nikahan</option>
+                                <option value="Kerja / Bisnis">Kerja / Bisnis</option>
+                                <option value="Kebutuhan Harian">Kebutuhan Harian</option>
+                                <option value="Lainnya">Lainnya</option>
+                            </select>
+                            @if($tujuan_sewa_preset === 'Lainnya')
+                                <input type="text" wire:model="tujuan_sewa_custom" maxlength="120"
+                                    class="flex h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                                    placeholder="Tulis tujuan sewa lainnya...">
+                            @endif
+                            @error('tujuan_sewa') <span class="text-xs text-red-500 block">{{ $message }}</span> @enderror
                         </div>
                     </div>
                 </div>
