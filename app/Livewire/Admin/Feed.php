@@ -423,6 +423,7 @@ class Feed extends Component
     {
         return view('livewire.admin.feed')->layout('layouts.admin', [
             'title' => 'Feed',
+            'fullWidth' => true,
         ]);
     }
 }

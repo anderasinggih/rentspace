@@ -158,7 +158,7 @@
     </script>
 
     <!-- Main Content with Dynamic Island / Notch safe area padding on mobile -->
-    <main class="flex-1 min-w-0 w-full max-w-7xl mx-auto pb-24 px-4 sm:px-6 lg:px-8"
+    <main class="flex-1 min-w-0 w-full pb-24 {{ ($fullWidth ?? false) ? 'px-2 sm:px-3' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8' }}"
           style="padding-top: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));">
         {{ $slot }}
     </main>

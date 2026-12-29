@@ -73,7 +73,7 @@
                 $canDeleteThis = $this->canDelete($post);
             @endphp
 
-            <article wire:key="feed-post-{{ $postId }}" class="p-4 sm:p-5 space-y-3">
+            <article wire:key="feed-post-{{ $postId }}" class="p-3 sm:p-4 space-y-3">
                 {{-- Author & Meta --}}
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-2.5 min-w-0">
