@@ -1,0 +1,312 @@
+<div class="max-w-2xl mx-auto px-1 sm:px-3 py-2 sm:py-4 space-y-4">
+    {{-- Header --}}
+    <div class="flex items-center justify-between gap-3">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Feed</h1>
+
+        <button type="button" wire:click="loadFeed" wire:loading.attr="disabled"
+            class="h-8 w-8 inline-flex items-center justify-center rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+            title="Segarkan">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" wire:loading.class="animate-spin" wire:target="loadFeed">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
+            </svg>
+        </button>
+    </div>
+
+    {{-- Flash Notifications --}}
+    @if($flashSuccess)
+        <div class="rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-3.5 py-2 text-xs font-medium flex items-center justify-between gap-2">
+            <span>{{ $flashSuccess }}</span>
+            <button type="button" wire:click="$set('flashSuccess', null)" class="opacity-60 hover:opacity-100 cursor-pointer">&times;</button>
+        </div>
+    @endif
+
+    @if($flashError || $loadError)
+        <div class="rounded-xl bg-destructive/10 text-destructive px-3.5 py-2 text-xs font-medium flex items-center justify-between gap-2">
+            <span>{{ $flashError ?? $loadError }}</span>
+            @if($flashError)
+                <button type="button" wire:click="$set('flashError', null)" class="opacity-60 hover:opacity-100 cursor-pointer">&times;</button>
+            @endif
+        </div>
+    @endif
+
+    {{-- Simple Inline Composer (Caption + Optional Files) --}}
+    <form wire:submit.prevent="createPost" class="rounded-2xl bg-card p-3.5 sm:p-4 space-y-3 shadow-2xs">
+        <textarea wire:model="body" rows="2" placeholder="Bagikan update, catatan, atau info terbaru..."
+            class="w-full px-3 py-2 rounded-xl bg-muted/40 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-y"></textarea>
+        @error('body') <p class="text-[11px] text-destructive">{{ $message }}</p> @enderror
+
+        @if(!empty($uploads))
+            <div class="flex flex-wrap gap-1.5">
+                @foreach($uploads as $idx => $file)
+                    <div class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-muted/60 text-[11px] text-foreground max-w-full">
+                        <span class="truncate max-w-[180px]">{{ $file->getClientOriginalName() }}</span>
+                        <span class="text-muted-foreground shrink-0">{{ $this->formatBytes($file->getSize()) }}</span>
+                        <button type="button" wire:click="removeUpload({{ $idx }})"
+                            class="h-4 w-4 rounded-full hover:bg-destructive/15 hover:text-destructive inline-flex items-center justify-center cursor-pointer">&times;</button>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        @error('uploads') <p class="text-[11px] text-destructive">{{ $message }}</p> @enderror
+        @error('uploads.*') <p class="text-[11px] text-destructive">{{ $message }}</p> @enderror
+
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted/50 hover:bg-muted text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                    <span>Lampiran</span>
+                    <input type="file" wire:model="uploads" multiple class="hidden">
+                </label>
+                <span wire:loading wire:target="uploads" class="text-[11px] text-muted-foreground">Mengunggah...</span>
+            </div>
+
+            <button type="submit" wire:loading.attr="disabled" wire:target="createPost,uploads"
+                class="h-8 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer">
+                <span wire:loading.remove wire:target="createPost">Kirim</span>
+                <span wire:loading wire:target="createPost">Mengirim...</span>
+            </button>
+        </div>
+    </form>
+
+    {{-- Search Bar (Single Clean Input, No Source Filter) --}}
+    <div class="relative">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" wire:model.live.debounce.350ms="search"
+            placeholder="Cari postingan atau penulis..."
+            class="w-full h-9 pl-9 pr-8 rounded-xl bg-card text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs">
+        @if($search !== '')
+            <button type="button" wire:click="$set('search', '')"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-sm cursor-pointer">&times;</button>
+        @endif
+    </div>
+
+    {{-- Combined Feed List --}}
+    <div class="rounded-2xl bg-card divide-y divide-border/35 overflow-hidden shadow-2xs" wire:loading.class="opacity-60" wire:target="loadFeed,goToPage,search">
+        @forelse($posts as $post)
+            @php
+                $postId = (string) ($post['id'] ?? '');
+                $postSource = strtolower((string) ($post['source'] ?? 'rentalin'));
+                $isRentSpace = $postSource === 'rentspace';
+                $authorName = (string) ($post['author_name'] ?? 'Anonim');
+                $authorRole = trim((string) ($post['author_role'] ?? ''));
+                $authorBranch = trim((string) ($post['author_branch'] ?? ''));
+                $subjectName = trim((string) ($post['subject_name'] ?? ''));
+                $subjectPhone = trim((string) ($post['subject_phone'] ?? ''));
+                $bodyText = trim((string) ($post['body'] ?? ''));
+                $attachments = $this->normalizeAttachments($post);
+                $comments = is_array($post['comments'] ?? null) ? $post['comments'] : [];
+                $commentsCount = (int) ($post['comments_count'] ?? count($comments));
+                $isCommentsOpen = !empty($openComments[$postId]);
+                $canDeleteThis = $this->canDelete($post);
+            @endphp
+
+            <article wire:key="feed-post-{{ $postId }}" class="p-4 sm:p-5 space-y-3">
+                {{-- Author & Meta --}}
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 {{ $isRentSpace ? 'bg-primary/15 text-primary' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400' }}">
+                            {{ strtoupper(substr($authorName, 0, 1)) }}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs font-semibold text-foreground truncate">{{ $authorName }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold {{ $isRentSpace ? 'bg-primary/10 text-primary' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400' }}">
+                                    {{ $isRentSpace ? 'RentSpace' : 'Rentalin' }}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-[11px] text-muted-foreground flex-wrap">
+                                @if($authorRole !== '')
+                                    <span class="capitalize">{{ $authorRole }}</span>
+                                @endif
+                                @if($authorBranch !== '')
+                                    @if($authorRole !== '')<span>&middot;</span>@endif
+                                    <span>{{ $authorBranch }}</span>
+                                @endif
+                                @if(!empty($post['created_at']))
+                                    @if($authorRole !== '' || $authorBranch !== '')<span>&middot;</span>@endif
+                                    <span>{{ $this->formatTime($post['created_at']) }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    @if($canDeleteThis)
+                        <button type="button"
+                            wire:click="deletePost('{{ $postId }}')"
+                            wire:confirm="Hapus postingan ini? File lampiran yang tersimpan di RentSpace juga akan dihapus."
+                            class="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition cursor-pointer shrink-0"
+                            title="Hapus postingan">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        </button>
+                    @endif
+                </div>
+
+                {{-- Optional Subject Info (jika ada dari postingan lama/Rentalin) --}}
+                @if($subjectName !== '' || $subjectPhone !== '')
+                    <div class="flex items-center gap-2 flex-wrap">
+                        @if($subjectName !== '')
+                            <span class="px-2.5 py-0.5 rounded-lg bg-muted/60 text-foreground text-xs font-semibold">{{ $subjectName }}</span>
+                        @endif
+                        @if($subjectPhone !== '')
+                            <span class="px-2.5 py-0.5 rounded-lg bg-muted/40 text-muted-foreground font-mono text-xs">{{ $subjectPhone }}</span>
+                        @endif
+                    </div>
+                @endif
+
+                {{-- Caption / Body --}}
+                @if($bodyText !== '')
+                    <p class="text-xs sm:text-sm text-foreground/90 leading-relaxed whitespace-pre-line break-words">{{ $bodyText }}</p>
+                @endif
+
+                {{-- Attachments --}}
+                @if(!empty($attachments))
+                    @php
+                        $images = array_values(array_filter($attachments, fn ($a) => str_starts_with($a['mime_type'], 'image/')));
+                        $videos = array_values(array_filter($attachments, fn ($a) => str_starts_with($a['mime_type'], 'video/')));
+                        $others = array_values(array_filter($attachments, fn ($a) => !str_starts_with($a['mime_type'], 'image/') && !str_starts_with($a['mime_type'], 'video/')));
+                    @endphp
+
+                    <div class="space-y-2.5 pt-0.5">
+                        @if(!empty($images))
+                            <div class="grid {{ count($images) === 1 ? 'grid-cols-1 max-w-sm' : 'grid-cols-2 sm:grid-cols-3' }} gap-2">
+                                @foreach($images as $img)
+                                    <button type="button" wire:click="openImagePreview('{{ e($img['url']) }}', '{{ e($img['filename']) }}')"
+                                        class="group relative block rounded-xl overflow-hidden bg-muted/40 aspect-video sm:aspect-[4/3] cursor-pointer text-left">
+                                        <img src="{{ $img['url'] }}" alt="{{ $img['filename'] }}" loading="lazy"
+                                            class="w-full h-full object-cover group-hover:scale-[1.02] transition duration-200">
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if(!empty($videos))
+                            <div class="space-y-2">
+                                @foreach($videos as $vid)
+                                    <video controls preload="metadata" class="w-full max-w-md rounded-xl bg-black/90 max-h-72">
+                                        <source src="{{ $vid['url'] }}" type="{{ $vid['mime_type'] }}">
+                                    </video>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if(!empty($others))
+                            <div class="flex flex-wrap gap-2">
+                                @foreach($others as $doc)
+                                    <a href="{{ $doc['url'] }}" target="_blank" rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-muted/50 hover:bg-muted text-xs text-foreground transition max-w-full">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground shrink-0"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                                        <span class="truncate max-w-[200px] font-medium">{{ $doc['filename'] }}</span>
+                                        @if($doc['size_bytes'])
+                                            <span class="text-[10px] text-muted-foreground shrink-0">{{ $this->formatBytes($doc['size_bytes']) }}</span>
+                                        @endif
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
+                {{-- Comment Toggle --}}
+                <div class="pt-0.5">
+                    <button type="button" wire:click="toggleComments('{{ $postId }}')"
+                        class="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                        <span>{{ $commentsCount > 0 ? $commentsCount . ' Komentar' : 'Komentar' }}</span>
+                    </button>
+                </div>
+
+                {{-- Comments List & Reply Form --}}
+                @if($isCommentsOpen)
+                    <div class="pt-2 space-y-2.5 pl-3 border-l-2 border-border/40">
+                        @forelse($comments as $comment)
+                            @php
+                                $cSource = strtolower((string) ($comment['source'] ?? 'rentalin'));
+                                $cIsRentSpace = $cSource === 'rentspace';
+                            @endphp
+                            <div class="space-y-0.5">
+                                <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+                                    <span class="font-semibold text-foreground">{{ $comment['author_name'] ?? 'User' }}</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold {{ $cIsRentSpace ? 'bg-primary/10 text-primary' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400' }}">
+                                        {{ $cIsRentSpace ? 'RentSpace' : 'Rentalin' }}
+                                    </span>
+                                    @if(!empty($comment['author_role']) || !empty($comment['author_branch']))
+                                        <span class="text-muted-foreground">
+                                            {{ collect([$comment['author_role'] ?? null, $comment['author_branch'] ?? null])->filter()->implode(' · ') }}
+                                        </span>
+                                    @endif
+                                    @if(!empty($comment['created_at']))
+                                        <span class="text-muted-foreground">&middot; {{ $this->formatTime($comment['created_at']) }}</span>
+                                    @endif
+                                </div>
+                                <p class="text-xs text-foreground/90 leading-relaxed whitespace-pre-line">{{ $comment['body'] ?? '' }}</p>
+                            </div>
+                        @empty
+                            <p class="text-[11px] text-muted-foreground">Belum ada komentar.</p>
+                        @endforelse
+
+                        <form wire:submit.prevent="addComment('{{ $postId }}')" class="flex items-center gap-2 pt-1">
+                            <input type="text" wire:model="commentBodies.{{ $postId }}"
+                                placeholder="Tulis komentar..."
+                                class="flex-1 h-8 px-3 rounded-full bg-muted/50 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary">
+                            <button type="submit" wire:loading.attr="disabled" wire:target="addComment('{{ $postId }}')"
+                                class="h-8 px-3.5 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer shrink-0">
+                                Kirim
+                            </button>
+                        </form>
+                        @error("commentBodies.{$postId}")
+                            <p class="text-[11px] text-destructive">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
+            </article>
+        @empty
+            <div class="py-12 px-6 text-center space-y-1">
+                <p class="text-sm font-semibold text-foreground">Belum ada postingan</p>
+                <p class="text-xs text-muted-foreground">
+                    {{ $search !== '' ? 'Tidak ada postingan yang cocok.' : 'Jadilah yang pertama membagikan update di Feed.' }}
+                </p>
+            </div>
+        @endforelse
+    </div>
+
+    {{-- Pagination --}}
+    @if(($meta['last_page'] ?? 1) > 1)
+        <div class="flex items-center justify-between text-xs text-muted-foreground pt-1">
+            <span>Total {{ $meta['total'] ?? count($posts) }} postingan</span>
+            <div class="flex items-center gap-2">
+                <button type="button" wire:click="goToPage({{ max(1, ($meta['current_page'] ?? 1) - 1) }})"
+                    @disabled(($meta['current_page'] ?? 1) <= 1)
+                    class="h-8 px-3 rounded-full bg-card text-foreground font-medium disabled:opacity-40 cursor-pointer">
+                    Sebelumnya
+                </button>
+                <span class="px-2 font-medium text-foreground">{{ $meta['current_page'] ?? 1 }} / {{ $meta['last_page'] ?? 1 }}</span>
+                <button type="button" wire:click="goToPage({{ ($meta['current_page'] ?? 1) + 1 }})"
+                    @disabled(($meta['current_page'] ?? 1) >= ($meta['last_page'] ?? 1))
+                    class="h-8 px-3 rounded-full bg-card text-foreground font-medium disabled:opacity-40 cursor-pointer">
+                    Berikutnya
+                </button>
+            </div>
+        </div>
+    @endif
+
+    {{-- Image Lightbox --}}
+    @if($previewImageUrl)
+        <div wire:click="closeImagePreview"
+            class="fixed inset-0 z-[950] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="relative max-w-3xl max-h-[85vh] flex flex-col items-center gap-2" @click.stop>
+                <img src="{{ $previewImageUrl }}" alt="{{ $previewImageName }}"
+                    class="max-h-[78vh] max-w-full rounded-xl object-contain">
+                <div class="flex items-center gap-3 text-xs text-white/80">
+                    @if($previewImageName)
+                        <span class="truncate max-w-xs">{{ $previewImageName }}</span>
+                    @endif
+                    <a href="{{ $previewImageUrl }}" target="_blank" rel="noopener noreferrer" class="underline text-white">Buka asli</a>
+                    <button type="button" wire:click="closeImagePreview" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer">Tutup</button>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>

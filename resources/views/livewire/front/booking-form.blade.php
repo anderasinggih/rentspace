@@ -374,8 +374,10 @@
 
                         <!-- Alamat Domisili (Free Text Auto-Parse + Pilih Lokasi Sekarang + Modal Peta) -->
                         @php
-                            $defaultLat = (float) (\App\Models\Setting::getVal('admin_map_lat') ?: \App\Services\SeoService::GEO_LAT);
-                            $defaultLng = (float) (\App\Models\Setting::getVal('admin_map_lng') ?: \App\Services\SeoService::GEO_LNG);
+                            $fallbackLat = class_exists(\App\Services\SeoService::class) ? \App\Services\SeoService::GEO_LAT : -7.4243;
+                            $fallbackLng = class_exists(\App\Services\SeoService::class) ? \App\Services\SeoService::GEO_LNG : 109.2396;
+                            $defaultLat = (float) (\App\Models\Setting::getVal('admin_map_lat') ?: $fallbackLat);
+                            $defaultLng = (float) (\App\Models\Setting::getVal('admin_map_lng') ?: $fallbackLng);
                         @endphp
                         <div class="sm:col-span-2 space-y-2.5"
                             x-data="{

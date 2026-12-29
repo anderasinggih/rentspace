@@ -940,27 +940,36 @@ class BookingForm extends Component
             ]
         ]);
 
-        $city = \App\Services\SeoService::cityName();
-        $canonical = \App\Services\SeoService::canonical('/booking');
-        $title = "Booking Sewa iPhone & Rental HP {$city} Online — Rent Space";
-        $description = "Pesan sewa iPhone & rental HP di {$city} secara online 24 jam. Pilih tanggal & unit ready real-time, hitung tarif otomatis, bayar QRIS Dinamis atau tunai di lokasi.";
+        if (class_exists(\App\Services\SeoService::class)) {
+            $city = \App\Services\SeoService::cityName();
+            $canonical = \App\Services\SeoService::canonical('/booking');
+            $title = "Booking Sewa iPhone & Rental HP {$city} Online — Rent Space";
+            $description = "Pesan sewa iPhone & rental HP di {$city} secara online 24 jam. Pilih tanggal & unit ready real-time, hitung tarif otomatis, bayar QRIS Dinamis atau tunai di lokasi.";
 
-        $jsonLd = \App\Services\SeoService::encodeGraph([
-            \App\Services\SeoService::localBusinessSchema(),
-            \App\Services\SeoService::breadcrumbSchema([
-                ['name' => 'Beranda', 'url' => \App\Services\SeoService::canonical('/')],
-                ['name' => 'Booking Online', 'url' => $canonical],
-            ]),
-        ]);
+            $jsonLd = \App\Services\SeoService::encodeGraph([
+                \App\Services\SeoService::localBusinessSchema(),
+                \App\Services\SeoService::breadcrumbSchema([
+                    ['name' => 'Beranda', 'url' => \App\Services\SeoService::canonical('/')],
+                    ['name' => 'Booking Online', 'url' => $canonical],
+                ]),
+            ]);
 
+            return view('livewire.front.booking-form', [
+                'unitPricesJson' => $unitPrices->toJson()
+            ])->layout('layouts.app', [
+                'title' => $title,
+                'metaTitle' => $title,
+                'metaDescription' => $description,
+                'canonical' => $canonical,
+                'jsonLd' => $jsonLd,
+            ]);
+        }
+
+        $city = \App\Models\Setting::getVal('city_name', 'Purwokerto');
         return view('livewire.front.booking-form', [
             'unitPricesJson' => $unitPrices->toJson()
         ])->layout('layouts.app', [
-            'title' => $title,
-            'metaTitle' => $title,
-            'metaDescription' => $description,
-            'canonical' => $canonical,
-            'jsonLd' => $jsonLd,
+            'title' => "Booking Sewa iPhone {$city} — Rent Space",
         ]);
     }
 }

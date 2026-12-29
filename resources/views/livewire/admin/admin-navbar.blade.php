@@ -100,6 +100,10 @@
                 class="lvn-nav-item {{ request()->routeIs('admin.notes') ? 'lvn-nav-active' : '' }}">
                 <span>Notes</span><span class="text-muted-foreground/50">›</span>
             </a>
+            <a href="{{ route('admin.feed') }}" wire:navigate @click="adminMenuOpen = false"
+                class="lvn-nav-item {{ request()->routeIs('admin.feed') ? 'lvn-nav-active' : '' }}">
+                <span>Feed</span><span class="text-muted-foreground/50">›</span>
+            </a>
             <a href="{{ route('admin.staff-logs') }}" wire:navigate @click="adminMenuOpen = false"
                 class="lvn-nav-item {{ request()->routeIs('admin.staff-logs') ? 'lvn-nav-active' : '' }}">
                 <span>Activity Log</span><span class="text-muted-foreground/50">›</span>

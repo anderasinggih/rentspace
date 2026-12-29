@@ -54,6 +54,7 @@ class CommandPalette extends Component
                 ['title' => 'Manajemen Unit & Kategori', 'url' => route('admin.units'), 'type' => 'Page', 'icon' => 'smartphone'],
                 ['title' => 'Log Transaksi Peminjaman', 'url' => route('admin.transactions'), 'type' => 'Page', 'icon' => 'receipt'],
                 ['title' => 'Customer Insights (CRM)', 'url' => route('admin.customers'), 'type' => 'Page', 'icon' => 'users'],
+                ['title' => 'Feed Lintas Web', 'url' => route('admin.feed'), 'type' => 'Page', 'icon' => 'message-square'],
                 ['title' => 'Pengaturan Sistem', 'url' => route('admin.settings'), 'type' => 'Page', 'icon' => 'settings'],
                 ['title' => 'Keluar / Logout', 'url' => '#', 'type' => 'Action', 'icon' => 'log-out', 'action' => 'logout'],
                 ['title' => 'Hapus Cache Sistem', 'url' => url('/clear-cache'), 'type' => 'Action', 'icon' => 'zap'],

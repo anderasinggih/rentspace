@@ -56,4 +56,11 @@ return [
         'user_id' => env('INSTAGRAM_USER_ID'),
         'graph_version' => env('INSTAGRAM_GRAPH_VERSION', 'v21.0'),
     ],
+    'rentalin' => [
+        'feed_api_url' => rtrim((string) env('RENTALIN_FEED_API_URL', env('RENTALIN_BLACKLIST_API_URL', 'https://rentalin-mu.vercel.app/api/feed')), '/'),
+        'feed_api_token' => (string) env('RENTALIN_FEED_API_TOKEN', env('RENTALIN_BLACKLIST_API_TOKEN', '')),
+        'media_secret' => (string) env('RENTALIN_MEDIA_SECRET', ''),
+        'web_origin' => rtrim((string) env('RENTALIN_WEB_ORIGIN', 'https://rentalin-mu.vercel.app'), '/'),
+        'max_upload_kb' => (int) env('RENTALIN_MEDIA_MAX_KB', 25600),
+    ],
 ];
