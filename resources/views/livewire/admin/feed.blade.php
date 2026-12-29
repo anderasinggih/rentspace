@@ -273,9 +273,10 @@
     {{-- Composer Modal (Dibuka lewat tombol +) --}}
     @if($showComposer)
         <div wire:click="closeComposer"
-            class="fixed inset-0 z-[940] bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4">
+            class="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-start sm:items-center justify-center pt-6 pb-24 px-3 sm:p-4"
+            style="z-index: 980;">
             <form wire:submit.prevent="createPost" @click.stop
-                class="w-full max-w-lg rounded-2xl bg-card p-4 sm:p-5 space-y-3.5 shadow-2xl max-h-[88vh] overflow-y-auto">
+                class="w-full max-w-lg rounded-2xl bg-card p-4 sm:p-5 space-y-3.5 shadow-2xl max-h-[calc(100vh-8rem)] sm:max-h-[85vh] overflow-y-auto">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-semibold text-foreground">Postingan Baru</span>
                     <button type="button" wire:click="closeComposer"
@@ -359,7 +360,8 @@
     {{-- Image Lightbox --}}
     @if($previewImageUrl)
         <div wire:click="closeImagePreview"
-            class="fixed inset-0 z-[950] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+            class="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+            style="z-index: 990;">
             <div class="relative max-w-3xl max-h-[85vh] flex flex-col items-center gap-2" @click.stop>
                 <img src="{{ $previewImageUrl }}" alt="{{ $previewImageName }}"
                     class="max-h-[78vh] max-w-full rounded-xl object-contain">
