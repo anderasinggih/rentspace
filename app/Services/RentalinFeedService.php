@@ -182,6 +182,69 @@ class RentalinFeedService
     }
 
     /**
+     * PATCH /api/feed/{id} (fallback PUT jika 405).
+     *
+     * @return array{ok: bool, data: ?array<string, mixed>, error: ?string}
+     */
+    public function updatePost(int|string $postId, array $payload): array
+    {
+        if (!$this->isConfigured()) {
+            return ['ok' => false, 'data' => null, 'error' => 'Konfigurasi API Rentalin belum lengkap.'];
+        }
+
+        $body = trim((string) ($payload['body'] ?? ''));
+        $attachmentUrls = array_values($payload['attachment_urls'] ?? []);
+
+        if ($body === '' && empty($attachmentUrls)) {
+            return [
+                'ok' => false,
+                'data' => null,
+                'error' => 'Tulis caption atau lampirkan minimal satu file.',
+            ];
+        }
+
+        $bodyPayload = [
+            'body' => $body !== '' ? $body : null,
+            'attachment_urls' => $attachmentUrls,
+        ];
+
+        $url = $this->baseUrl() . '/' . urlencode((string) $postId);
+
+        try {
+            $response = $this->client(15)->patch($url, $bodyPayload);
+            if ($response->status() === 405) {
+                $response = $this->client(15)->put($url, $bodyPayload);
+            }
+
+            if ($response->status() === 405) {
+                return [
+                    'ok' => false,
+                    'data' => null,
+                    'error' => 'Server API Rentalin belum mendukung edit postingan (PATCH/PUT /api/feed/{id} mengembalikan 405).',
+                ];
+            }
+
+            if (!$response->successful()) {
+                return [
+                    'ok' => false,
+                    'data' => null,
+                    'error' => $this->extractErrorMessage($response->json(), 'Gagal memperbarui postingan (HTTP ' . $response->status() . ').'),
+                ];
+            }
+
+            $json = $response->json();
+            return [
+                'ok' => true,
+                'data' => is_array($json['data'] ?? null) ? $json['data'] : $json,
+                'error' => null,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('Rentalin feed updatePost failed', ['post_id' => $postId, 'error' => $e->getMessage()]);
+            return ['ok' => false, 'data' => null, 'error' => 'Gagal terhubung ke server Feed saat memperbarui postingan.'];
+        }
+    }
+
+    /**
      * POST /api/feed/{id}/comments
      *
      * @return array{ok: bool, data: ?array<string, mixed>, error: ?string}
@@ -303,6 +366,11 @@ class RentalinFeedService
         $userName = strtolower(trim((string) ($user->name ?? '')));
 
         return $authorName !== '' && $userName !== '' && $authorName === $userName;
+    }
+
+    public function canEditPost(?User $user, array $post): bool
+    {
+        return $this->canDeletePost($user, $post);
     }
 
     /**

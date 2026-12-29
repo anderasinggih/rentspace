@@ -45,7 +45,7 @@
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
         </svg>
         <input type="text" wire:model.live.debounce.350ms="search"
-            placeholder="Cari postingan..."
+            placeholder="Cari caption, penulis, atau komentar..."
             class="w-full h-9 pl-9 pr-8 rounded-xl bg-card text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary">
         @if($search !== '')
             <button type="button" wire:click="$set('search', '')"
@@ -71,6 +71,7 @@
                 $commentsCount = (int) ($post['comments_count'] ?? count($comments));
                 $isCommentsOpen = !empty($openComments[$postId]);
                 $canDeleteThis = $this->canDelete($post);
+                $canEditThis = $this->canEdit($post);
             @endphp
 
             <article wire:key="feed-post-{{ $postId }}" class="p-3 sm:p-4 space-y-3">
@@ -103,14 +104,27 @@
                         </div>
                     </div>
 
-                    @if($canDeleteThis)
-                        <button type="button"
-                            wire:click="deletePost('{{ $postId }}')"
-                            wire:confirm="Hapus postingan ini? File lampiran yang tersimpan di RentSpace juga akan dihapus."
-                            class="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition cursor-pointer shrink-0"
-                            title="Hapus postingan">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                        </button>
+                    @if($canEditThis || $canDeleteThis)
+                        <div class="flex items-center gap-1 shrink-0">
+                            @if($canEditThis)
+                                <button type="button"
+                                    wire:click="openEditModal('{{ $postId }}')"
+                                    class="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+                                    title="Edit postingan">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
+                                </button>
+                            @endif
+
+                            @if($canDeleteThis)
+                                <button type="button"
+                                    wire:click="deletePost('{{ $postId }}')"
+                                    wire:confirm="Hapus postingan ini? File lampiran yang tersimpan di RentSpace juga akan dihapus."
+                                    class="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition cursor-pointer"
+                                    title="Hapus postingan">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                </button>
+                            @endif
+                        </div>
                     @endif
                 </div>
 
@@ -351,6 +365,90 @@
                         class="h-8 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer shrink-0">
                         <span wire:loading.remove wire:target="createPost">Posting</span>
                         <span wire:loading wire:target="createPost">Mengirim...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    {{-- Edit Post Modal --}}
+    @if($editingPostId)
+        <div wire:click="closeEditModal"
+            class="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-start sm:items-center justify-center pt-6 pb-24 px-3 sm:p-4"
+            style="z-index: 980;">
+            <form wire:submit.prevent="updatePost" @click.stop
+                class="w-full max-w-lg rounded-2xl bg-card p-4 sm:p-5 space-y-3.5 shadow-2xl max-h-[calc(100vh-8rem)] sm:max-h-[85vh] overflow-y-auto">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold text-foreground">Edit Postingan</span>
+                    <button type="button" wire:click="closeEditModal"
+                        class="h-7 w-7 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition cursor-pointer">
+                        &times;
+                    </button>
+                </div>
+
+                <textarea wire:model="editBody" rows="3" autofocus placeholder="Tulis caption..."
+                    class="w-full px-3 py-2.5 rounded-xl bg-muted/40 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-y"></textarea>
+                @error('editBody') <p class="text-[11px] text-destructive">{{ $message }}</p> @enderror
+
+                {{-- Lampiran Existing --}}
+                @if(!empty($editExistingAttachments))
+                    <div class="space-y-2">
+                        <div class="grid grid-cols-2 items-start gap-2">
+                            @foreach($editExistingAttachments as $idx => $att)
+                                <div wire:key="edit-existing-{{ $idx }}" class="relative rounded-xl overflow-hidden bg-muted/30">
+                                    @if(str_starts_with($att['mime_type'] ?? '', 'image/'))
+                                        <img src="{{ $att['url'] }}" alt="{{ $att['filename'] }}"
+                                            class="w-full h-auto max-h-60 object-contain mx-auto">
+                                    @else
+                                        <div class="p-3 pr-8 text-[11px] text-foreground truncate">{{ $att['filename'] }}</div>
+                                    @endif
+                                    <button type="button" wire:click="removeEditExistingAttachment({{ $idx }})"
+                                        class="absolute top-2 right-2 h-6 w-6 rounded-full bg-black/65 hover:bg-black/85 text-white text-xs inline-flex items-center justify-center cursor-pointer"
+                                        title="Hapus lampiran">&times;</button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Lampiran Baru --}}
+                @if(!empty($editUploads))
+                    <div class="space-y-2">
+                        <div class="grid grid-cols-2 items-start gap-2">
+                            @foreach($editUploads as $idx => $file)
+                                <div wire:key="edit-new-{{ $idx }}" class="relative rounded-xl overflow-hidden bg-muted/30">
+                                    @if($this->isImageUpload($file))
+                                        <img src="{{ $file->temporaryUrl() }}" alt="{{ $file->getClientOriginalName() }}"
+                                            class="w-full h-auto max-h-60 object-contain mx-auto">
+                                    @else
+                                        <div class="p-3 pr-8 text-[11px] text-foreground truncate">{{ $file->getClientOriginalName() }}</div>
+                                    @endif
+                                    <button type="button" wire:click="removeEditUpload({{ $idx }})"
+                                        class="absolute top-2 right-2 h-6 w-6 rounded-full bg-black/65 hover:bg-black/85 text-white text-xs inline-flex items-center justify-center cursor-pointer"
+                                        title="Hapus lampiran">&times;</button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @error('editUploads') <p class="text-[11px] text-destructive">{{ $message }}</p> @enderror
+                @error('editUploads.*') <p class="text-[11px] text-destructive">{{ $message }}</p> @enderror
+
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted/50 hover:bg-muted text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                            <span>Tambah File</span>
+                            <input type="file" wire:model="editNewUploads" multiple class="hidden">
+                        </label>
+                        <span wire:loading wire:target="editNewUploads,editUploads" class="text-[11px] text-muted-foreground truncate">Memuat...</span>
+                    </div>
+
+                    <button type="submit" wire:loading.attr="disabled" wire:target="updatePost,editNewUploads,editUploads"
+                        class="h-8 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer shrink-0">
+                        <span wire:loading.remove wire:target="updatePost">Simpan</span>
+                        <span wire:loading wire:target="updatePost">Menyimpan...</span>
                     </button>
                 </div>
             </form>

@@ -402,4 +402,100 @@ class FeedIntegrationTest extends TestCase
                 && ($request->data()['body'] ?? null) === 'Siap, mantap!';
         });
     }
+
+    public function test_livewire_feed_search_matches_caption_and_comments(): void
+    {
+        $user = User::factory()->create(['role' => 'staff']);
+
+        Http::fake([
+            $this->apiUrl . '*' => Http::response([
+                'data' => [
+                    [
+                        'id' => 1,
+                        'source' => 'rentalin',
+                        'author_name' => 'Andera',
+                        'body' => 'Promo sewa iPhone 16 Pro akhir tahun',
+                        'comments' => [],
+                    ],
+                    [
+                        'id' => 2,
+                        'source' => 'rentspace',
+                        'author_name' => 'Budi',
+                        'body' => 'Update stok baterai aman',
+                        'comments' => [
+                            ['author_name' => 'Citra', 'body' => 'Mantap ready'],
+                        ],
+                    ],
+                ],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 50, 'total' => 2],
+            ], 200),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Feed::class)
+            ->set('search', 'iphone 16')
+            ->assertSee('Promo sewa iPhone 16 Pro akhir tahun')
+            ->assertDontSee('Update stok baterai aman')
+            ->set('search', 'mantap ready')
+            ->assertSee('Update stok baterai aman')
+            ->assertDontSee('Promo sewa iPhone 16 Pro akhir tahun');
+    }
+
+    public function test_livewire_feed_edit_post_updates_caption_attachments_and_cleans_removed_media(): void
+    {
+        Storage::disk('public')->put('feed/old-pic.jpg', 'old-img');
+        $oldUrl = 'https://rentspacepurwokerto.my.id/storage/feed/old-pic.jpg';
+
+        $staff = User::factory()->create(['name' => 'Staff A', 'role' => 'staff']);
+
+        Http::fake([
+            $this->apiUrl . '/21' => function (HttpClientRequest $request) {
+                if ($request->method() === 'PATCH') {
+                    return Http::response(['data' => ['id' => 21]], 200);
+                }
+                return Http::response(['data' => []], 200);
+            },
+            $this->apiUrl . '*' => Http::response([
+                'data' => [
+                    [
+                        'id' => 21,
+                        'source' => 'rentspace',
+                        'author_name' => 'Staff A',
+                        'body' => 'Caption lama',
+                        'attachments' => [
+                            [
+                                'url' => $oldUrl,
+                                'filename' => 'old-pic.jpg',
+                                'mime_type' => 'image/jpeg',
+                                'size_bytes' => 7,
+                            ],
+                        ],
+                        'comments' => [],
+                    ],
+                ],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 20, 'total' => 1],
+            ], 200),
+        ]);
+
+        Livewire::actingAs($staff)
+            ->test(Feed::class)
+            ->call('openEditModal', '21')
+            ->assertSet('editBody', 'Caption lama')
+            ->set('editBody', 'Caption baru yang sudah diedit')
+            ->call('removeEditExistingAttachment', 0)
+            ->set('editUploads', [UploadedFile::fake()->image('new-pic.jpg', 200, 200)])
+            ->call('updatePost')
+            ->assertSet('editingPostId', null)
+            ->assertSet('flashSuccess', 'Postingan berhasil diperbarui.');
+
+        Http::assertSent(function (HttpClientRequest $request) {
+            return $request->method() === 'PATCH'
+                && $request->url() === $this->apiUrl . '/21'
+                && ($request->data()['body'] ?? null) === 'Caption baru yang sudah diedit'
+                && count($request->data()['attachment_urls'] ?? []) === 1
+                && str_contains($request->data()['attachment_urls'][0]['url'] ?? '', 'new-pic');
+        });
+
+        Storage::disk('public')->assertMissing('feed/old-pic.jpg');
+    }
 }

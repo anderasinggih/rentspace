@@ -26,6 +26,14 @@ class Feed extends Component
     public array $uploads = [];
     public array $newUploads = [];
 
+    // Edit Post Modal
+    public ?string $editingPostId = null;
+    public string $editBody = '';
+    public array $editExistingAttachments = [];
+    public array $editRemovedUrls = [];
+    public array $editUploads = [];
+    public array $editNewUploads = [];
+
     // Per-post comments & UI state
     public array $commentBodies = [];
     public array $openComments = [];
@@ -98,6 +106,162 @@ class Feed extends Component
         }
     }
 
+    public function openEditModal(string $postId): void
+    {
+        $this->flashSuccess = null;
+        $this->flashError = null;
+        $this->resetErrorBag();
+
+        $service = app(RentalinFeedService::class);
+        $post = collect($this->posts)->first(fn ($item) => (string) ($item['id'] ?? '') === (string) $postId);
+
+        if (!$post) {
+            $fetched = $service->getPost($postId);
+            $post = $fetched['data'] ?? null;
+        }
+
+        if (!$post || !$service->canEditPost(auth()->user(), $post)) {
+            $this->flashError = 'Anda tidak memiliki izin untuk mengedit postingan ini.';
+            return;
+        }
+
+        $this->editingPostId = $postId;
+        $this->editBody = (string) ($post['body'] ?? '');
+        $this->editExistingAttachments = $this->normalizeAttachments($post);
+        $this->editRemovedUrls = [];
+        $this->editUploads = [];
+        $this->editNewUploads = [];
+    }
+
+    public function closeEditModal(): void
+    {
+        $this->editingPostId = null;
+        $this->editBody = '';
+        $this->editExistingAttachments = [];
+        $this->editRemovedUrls = [];
+        $this->editUploads = [];
+        $this->editNewUploads = [];
+        $this->resetErrorBag();
+    }
+
+    public function updatedEditNewUploads(): void
+    {
+        if (!empty($this->editNewUploads)) {
+            $merged = array_merge($this->editUploads, $this->editNewUploads);
+            $this->editUploads = array_slice($merged, 0, 10);
+            $this->editNewUploads = [];
+        }
+    }
+
+    public function removeEditExistingAttachment(int $index): void
+    {
+        if (isset($this->editExistingAttachments[$index])) {
+            $url = (string) ($this->editExistingAttachments[$index]['url'] ?? '');
+            if ($url !== '') {
+                $this->editRemovedUrls[] = $url;
+            }
+            unset($this->editExistingAttachments[$index]);
+            $this->editExistingAttachments = array_values($this->editExistingAttachments);
+        }
+    }
+
+    public function removeEditUpload(int $index): void
+    {
+        if (isset($this->editUploads[$index])) {
+            unset($this->editUploads[$index]);
+            $this->editUploads = array_values($this->editUploads);
+        }
+    }
+
+    public function updatePost(): void
+    {
+        $this->flashSuccess = null;
+        $this->flashError = null;
+        $this->resetErrorBag();
+
+        if (!$this->editingPostId) {
+            return;
+        }
+
+        $maxKb = max(1024, (int) config('services.rentalin.max_upload_kb', 25600));
+
+        $this->validate([
+            'editBody' => ['nullable', 'string', 'max:5000'],
+            'editUploads' => ['nullable', 'array', 'max:10'],
+            'editUploads.*' => ['file', "max:{$maxKb}"],
+        ]);
+
+        if (trim($this->editBody) === '' && empty($this->editExistingAttachments) && empty($this->editUploads)) {
+            $this->addError('editBody', 'Tulis caption atau lampirkan minimal satu file.');
+            return;
+        }
+
+        $mediaService = app(RentalinMediaService::class);
+        $feedService = app(RentalinFeedService::class);
+
+        $storedFiles = [];
+        $attachmentUrls = [];
+
+        foreach ($this->editExistingAttachments as $existing) {
+            if (!empty($existing['url'])) {
+                $attachmentUrls[] = [
+                    'url' => $existing['url'],
+                    'filename' => $existing['filename'] ?? 'lampiran',
+                    'mime_type' => $existing['mime_type'] ?? 'application/octet-stream',
+                    'size_bytes' => $existing['size_bytes'] ?? 0,
+                ];
+            }
+        }
+
+        $baseUrl = $this->resolvePublicBaseUrl();
+
+        try {
+            foreach ($this->editUploads as $file) {
+                $stored = $mediaService->storeUploadedFile($file, RentalinMediaService::DEFAULT_FOLDER, $baseUrl);
+                $storedFiles[] = $stored;
+                $attachmentUrls[] = [
+                    'url' => $stored['url'],
+                    'filename' => $stored['filename'],
+                    'mime_type' => $stored['mime_type'],
+                    'size_bytes' => $stored['size_bytes'],
+                ];
+            }
+        } catch (ValidationException $e) {
+            $this->rollbackStoredFiles($storedFiles, $mediaService);
+            foreach ($e->errors() as $messages) {
+                $this->addError('editUploads', $messages[0] ?? 'File tidak diizinkan.');
+            }
+            return;
+        } catch (\Throwable $e) {
+            $this->rollbackStoredFiles($storedFiles, $mediaService);
+            Log::warning('Feed edit file upload failed', ['error' => $e->getMessage()]);
+            $this->flashError = 'Gagal menyimpan file lampiran baru.';
+            return;
+        }
+
+        $result = $feedService->updatePost($this->editingPostId, [
+            'body' => trim($this->editBody),
+            'attachment_urls' => $attachmentUrls,
+        ]);
+
+        if (!$result['ok']) {
+            $this->rollbackStoredFiles($storedFiles, $mediaService);
+            $this->flashError = $result['error'] ?? 'Gagal memperbarui postingan.';
+            return;
+        }
+
+        foreach ($this->editRemovedUrls as $removedUrl) {
+            if ($mediaService->isHostedHere($removedUrl)) {
+                $mediaService->deleteByUrl($removedUrl);
+            }
+        }
+
+        $this->recordLog('feed_update', 'Mengedit postingan Feed #' . $this->editingPostId);
+        $this->closeEditModal();
+        $this->flashSuccess = 'Postingan berhasil diperbarui.';
+        $this->loadFeed();
+    }
+
     public function toggleComments(string $postId): void
     {
         if (!empty($this->openComments[$postId])) {
@@ -124,10 +288,13 @@ class Feed extends Component
         $service = app(RentalinFeedService::class);
         $this->loadError = null;
 
+        $searchTerm = trim($this->search);
+
+        // Jika ada kata kunci pencarian, ambil hingga 50 item terbaru lalu filter lokal juga
+        // agar caption (`body`), penulis, cabang, dan komentar pasti ikut ter-cari.
         $result = $service->listPosts([
-            'q' => trim($this->search),
-            'page' => $this->page,
-            'per_page' => $this->perPage,
+            'page' => $searchTerm !== '' ? 1 : $this->page,
+            'per_page' => $searchTerm !== '' ? 50 : $this->perPage,
         ]);
 
         if (!$result['ok']) {
@@ -136,8 +303,42 @@ class Feed extends Component
             return;
         }
 
-        $this->posts = $result['data'];
-        $this->meta = $result['meta'];
+        $items = $result['data'];
+        $meta = $result['meta'];
+
+        if ($searchTerm !== '') {
+            $needle = mb_strtolower($searchTerm);
+            $items = array_values(array_filter($items, function ($post) use ($needle) {
+                $haystackParts = [
+                    (string) ($post['body'] ?? ''),
+                    (string) ($post['author_name'] ?? ''),
+                    (string) ($post['author_role'] ?? ''),
+                    (string) ($post['author_branch'] ?? ''),
+                    (string) ($post['subject_name'] ?? ''),
+                    (string) ($post['subject_phone'] ?? ''),
+                ];
+
+                if (is_array($post['comments'] ?? null)) {
+                    foreach ($post['comments'] as $comment) {
+                        $haystackParts[] = (string) ($comment['body'] ?? '');
+                        $haystackParts[] = (string) ($comment['author_name'] ?? '');
+                    }
+                }
+
+                $haystack = mb_strtolower(implode(' ', $haystackParts));
+                return str_contains($haystack, $needle);
+            }));
+
+            $meta = [
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => count($items) ?: $this->perPage,
+                'total' => count($items),
+            ];
+        }
+
+        $this->posts = $items;
+        $this->meta = $meta;
     }
 
     public function createPost(): void
@@ -291,6 +492,11 @@ class Feed extends Component
     public function canDelete(array $post): bool
     {
         return app(RentalinFeedService::class)->canDeletePost(auth()->user(), $post);
+    }
+
+    public function canEdit(array $post): bool
+    {
+        return app(RentalinFeedService::class)->canEditPost(auth()->user(), $post);
     }
 
     public function normalizeAttachments(array $post): array
