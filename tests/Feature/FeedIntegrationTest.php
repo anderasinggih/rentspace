@@ -212,6 +212,70 @@ class FeedIntegrationTest extends TestCase
         $this->assertCount(1, Storage::disk('public')->files('feed'));
     }
 
+    public function test_large_portrait_image_is_auto_compressed_to_under_200kb_preserving_aspect_ratio(): void
+    {
+        // Buat foto portrait ber-noise 1200x1800 (> 400 KB raw PNG) agar benar-benar terkompres
+        $tmpPath = tempnam(sys_get_temp_dir(), 'feed_portrait_') . '.png';
+        $img = imagecreatetruecolor(1200, 1800);
+        for ($y = 0; $y < 1800; $y += 6) {
+            for ($x = 0; $x < 1200; $x += 6) {
+                $color = imagecolorallocate($img, ($x * 7 + $y) % 256, ($y * 5) % 256, ($x + $y * 3) % 256);
+                imagefilledrectangle($img, $x, $y, $x + 5, $y + 5, $color);
+            }
+        }
+        imagepng($img, $tmpPath, 0);
+        imagedestroy($img);
+
+        $this->assertGreaterThan(300 * 1024, filesize($tmpPath));
+
+        $uploaded = new UploadedFile($tmpPath, 'portrait-hp.png', 'image/png', null, true);
+
+        $res = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->secret,
+            'Accept' => 'application/json',
+        ])->post('/api/rentalin-media/upload', [
+            'file' => $uploaded,
+        ]);
+
+        $res->assertStatus(201);
+        $sizeBytes = (int) $res->json('size_bytes');
+        $this->assertLessThanOrEqual(204800, $sizeBytes, "Expected compressed image <= 200KB, got {$sizeBytes} bytes");
+
+        $url = (string) $res->json('url');
+        $relative = ltrim(substr((string) parse_url($url, PHP_URL_PATH), strlen('/storage/')), '/');
+        $storedBinary = Storage::disk('public')->get($relative);
+        $info = getimagesizefromstring($storedBinary);
+
+        $this->assertNotFalse($info);
+        // Rasio portrait 1200:1800 (2:3) harus tetap terjaga
+        $this->assertLessThan($info[1], $info[0]);
+        $this->assertEqualsWithDelta(1200 / 1800, $info[0] / $info[1], 0.02);
+
+        @unlink($tmpPath);
+    }
+
+    public function test_feed_composer_is_closed_by_default_and_opens_on_plus_action(): void
+    {
+        $user = User::factory()->create(['role' => 'staff']);
+
+        Http::fake([
+            $this->apiUrl . '*' => Http::response([
+                'data' => [],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 20, 'total' => 0],
+            ], 200),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Feed::class)
+            ->assertSet('showComposer', false)
+            ->assertDontSee('Postingan Baru')
+            ->call('openComposer')
+            ->assertSet('showComposer', true)
+            ->assertSee('Postingan Baru')
+            ->call('closeComposer')
+            ->assertSet('showComposer', false);
+    }
+
     public function test_livewire_feed_create_post_rolls_back_local_files_on_api_failure(): void
     {
         $user = User::factory()->create(['name' => 'Budi Staff', 'role' => 'staff']);

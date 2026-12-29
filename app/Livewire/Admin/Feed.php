@@ -20,9 +20,11 @@ class Feed extends Component
     public int $page = 1;
     public int $perPage = 20;
 
-    // Composer Form (hanya caption + lampiran opsional)
+    // Composer Form (tertutup default; dibuka lewat tombol +)
+    public bool $showComposer = false;
     public string $body = '';
     public array $uploads = [];
+    public array $newUploads = [];
 
     // Per-post comments & UI state
     public array $commentBodies = [];
@@ -65,6 +67,27 @@ class Feed extends Component
         $last = max(1, (int) ($this->meta['last_page'] ?? 1));
         $this->page = max(1, min($last, $page));
         $this->loadFeed();
+    }
+
+    public function openComposer(): void
+    {
+        $this->showComposer = true;
+        $this->resetErrorBag();
+    }
+
+    public function closeComposer(): void
+    {
+        $this->showComposer = false;
+        $this->resetErrorBag();
+    }
+
+    public function updatedNewUploads(): void
+    {
+        if (!empty($this->newUploads)) {
+            $merged = array_merge($this->uploads, $this->newUploads);
+            $this->uploads = array_slice($merged, 0, 10);
+            $this->newUploads = [];
+        }
     }
 
     public function removeUpload(int $index): void
@@ -190,6 +213,8 @@ class Feed extends Component
 
         $this->body = '';
         $this->uploads = [];
+        $this->newUploads = [];
+        $this->showComposer = false;
         $this->page = 1;
         $this->flashSuccess = 'Postingan berhasil dibagikan.';
 
@@ -316,6 +341,15 @@ class Feed extends Component
         } catch (\Throwable $e) {
             return $iso;
         }
+    }
+
+    public function isImageUpload(mixed $file): bool
+    {
+        if (!$file || !method_exists($file, 'getMimeType')) {
+            return false;
+        }
+        $mime = strtolower((string) ($file->getMimeType() ?: $file->getClientMimeType() ?: ''));
+        return str_starts_with($mime, 'image/') && method_exists($file, 'isPreviewable') && $file->isPreviewable();
     }
 
     public function formatBytes(?int $bytes): string
