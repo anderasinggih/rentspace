@@ -1,4 +1,4 @@
-<div class="max-w-2xl mx-auto px-1 sm:px-3 py-2 sm:py-4 space-y-4">
+<div class="w-full py-2 sm:py-4 space-y-4">
     {{-- Header --}}
     <div class="flex items-center justify-between gap-3">
         <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Feed</h1>
